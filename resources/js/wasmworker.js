@@ -32,9 +32,9 @@ async function makeCPUMove(gameId) {
 
 async function initWASM() {
     // Go compiler generated JS-to-Go glue code.
-    importScripts(`${URL_PREFIX}/static/js/wasm_exec.js`);
+    importScripts(`${URL_PREFIX}/static/js/wasm_exec.js?v=${VCS_REVISION}`);
     const go = new Go();
-    // Load WASM module. Avoid caching by adding a timestamp.
+    // Load WASM module. The version parameter busts caches after a deploy.
     const result = await WebAssembly.instantiateStreaming(
         fetch(`${URL_PREFIX}/static/wasm/hexz.wasm?v=${VCS_REVISION}`),
         go.importObject

@@ -659,3 +659,63 @@ func TestFlagzSinglePlayer(t *testing.T) {
 		t.Errorf("did not finish the game after %d moves", moves)
 	}
 }
+
+func TestStaticCacheControl(t *testing.T) {
+	cfg := testServerConfig(t)
+	cfg.DocumentRoot = "../../resources"
+	cfg.VCSRevision = "0123456789abcdef" // Truncated to 12 characters in URLs.
+	s, err := newTestStatelessServer(t, cfg)
+	if err != nil {
+		t.Fatal("Could not create server:", err)
+	}
+	testServer := httptest.NewServer(s.createMux())
+	defer testServer.Close()
+
+	get := func(t *testing.T, url string, header http.Header) *http.Response {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodGet, url, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for k, vs := range header {
+			req.Header[k] = vs
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp
+	}
+	base := testServer.URL + "/hexz/static/js/game.js"
+	tests := []struct {
+		name string
+		url  string
+		want string
+	}{
+		{"current revision", base + "?v=0123456789ab", "public, max-age=31536000, immutable"},
+		{"stale revision", base + "?v=0000000000ab", "no-cache"},
+		{"unversioned", base, "no-cache"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := get(t, tc.url, nil)
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("GET %s: status %d", tc.url, resp.StatusCode)
+			}
+			if got := resp.Header.Get("Cache-Control"); got != tc.want {
+				t.Errorf("Cache-Control: got %q, want %q", got, tc.want)
+			}
+		})
+	}
+	// Revalidating an unchanged unversioned resource is cheap: 304 Not Modified.
+	resp := get(t, base, nil)
+	lastModified := resp.Header.Get("Last-Modified")
+	if lastModified == "" {
+		t.Fatal("no Last-Modified header")
+	}
+	resp = get(t, base, http.Header{"If-Modified-Since": {lastModified}})
+	if resp.StatusCode != http.StatusNotModified {
+		t.Errorf("revalidation: got status %d, want %d", resp.StatusCode, http.StatusNotModified)
+	}
+}

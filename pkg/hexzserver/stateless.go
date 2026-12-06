@@ -481,16 +481,39 @@ func (s *StatelessServer) startNewGame(r *http.Request, p *hexzmem.Player, gameT
 	return NewGameRepr(gameState), nil
 }
 
-func (s *StatelessServer) defaultTemplateParams() map[string]any {
+// cacheBustingRevision returns the revision that pages append to static
+// resource URLs (?v=...) so that browsers fetch new versions after a deploy.
+func (s *StatelessServer) cacheBustingRevision() string {
 	vcsRevision := s.config.VCSRevision
 	if len(s.config.VCSRevision) > 12 {
 		// Avoid overly long revision IDs in cache-busting URLs
 		// (But avoid truncating timestamps, which are 10 digits.)
 		vcsRevision = vcsRevision[:12]
 	}
+	return vcsRevision
+}
+
+// withStaticCacheControl sets Cache-Control headers for static resources.
+// URLs versioned with the current revision (?v=<revision>) never change, so
+// browsers may cache them for a year without revalidating. Anything else
+// (unversioned or stale-versioned URLs) must be revalidated on every use,
+// which costs a 304 response if unchanged but never serves stale content.
+func (s *StatelessServer) withStaticCacheControl(h http.Handler) http.Handler {
+	rev := s.cacheBustingRevision()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if v := r.URL.Query().Get("v"); rev != "" && v == rev {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
+func (s *StatelessServer) defaultTemplateParams() map[string]any {
 	return map[string]any{
 		"URLPathPrefix":         s.config.URLPathPrefix,
-		"VCSRevision":           vcsRevision,
+		"VCSRevision":           s.cacheBustingRevision(),
 		"UserManagementEnabled": s.userMgmtEnabled(),
 	}
 }
@@ -1668,8 +1691,8 @@ func (s *StatelessServer) createMux() *http.ServeMux {
 	// Use gzipped.FileServer to deliver the WASM module compressed with
 	// Content-Encoding: gzip
 	// (other resources, too, but for them it doesn't matter).
-	handle("/static/", http.StripPrefix(s.path("/static/"),
-		gzipped.FileServer(gzipped.Dir(s.config.DocumentRoot))))
+	handle("/static/", s.withStaticCacheControl(http.StripPrefix(s.path("/static/"),
+		gzipped.FileServer(gzipped.Dir(s.config.DocumentRoot)))))
 
 	// Login
 	handleFunc("/login", s.throttlingHandlerFunc(
