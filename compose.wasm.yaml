@@ -1,0 +1,80 @@
+# Self-contained Hexz stack in which single-player games use the Go MCTS
+# CPU player in the browser (WASM). No GPU or CPU server is needed, so this
+# stack can run on a small VM.
+#
+#   docker compose -f compose.wasm.yaml up -d --build
+#
+# It reads HEXZ_POSTGRES_PASSWORD from .env (see .env.example). The project
+# name, image tag, port, and volumes are separate from compose.yaml, so both
+# stacks can run on the same host.
+name: hexz-wasm
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hexz
+      POSTGRES_USER: hexz
+      POSTGRES_PASSWORD: ${HEXZ_POSTGRES_PASSWORD:?Copy .env.example to .env and set HEXZ_POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hexz -d hexz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    stop_grace_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    stop_grace_period: 30s
+
+  game:
+    image: hexz-game-wasm:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${HEXZ_POSTGRES_PASSWORD:?Copy .env.example to .env and set HEXZ_POSTGRES_PASSWORD}
+    command:
+      - /app/server
+      - -cpu-player-mode=wasm
+      - -remove-delay=1m
+      - -inactivity-timeout=1h
+      - -url-path-prefix=${HEXZ_WASM_URL_PATH_PREFIX:-/hexz}
+      - -redis-addr=redis:6379
+      - -postgres-url=postgres://hexz@postgres:5432/hexz?sslmode=disable
+      - -host=0.0.0.0
+      - -port=8080
+    ports:
+      # Defaults to localhost only: on a public host, a reverse proxy (nginx)
+      # terminates TLS and forwards to this port.
+      - "${HEXZ_WASM_BIND_ADDRESS:-127.0.0.1}:${HEXZ_WASM_PORT:-8081}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080${HEXZ_WASM_URL_PATH_PREFIX:-/hexz} >/dev/null"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    stop_grace_period: 30s
+
+volumes:
+  postgres_data:
+  redis_data:

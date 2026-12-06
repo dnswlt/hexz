@@ -1,5 +1,5 @@
 # Build the Go game server.
-FROM golang:1.22-bookworm AS builder
+FROM golang:1.26-bookworm AS builder
 
 # Create and change to the app directory.
 WORKDIR /app
@@ -15,6 +15,14 @@ COPY . ./
 
 # Build the binary.
 RUN go build -v -o server ./cmd/server
+
+# Build the WASM CPU player used by -cpu-player-mode=wasm. The server delivers
+# the gzipped module with Content-Encoding: gzip. wasm_exec.js must come from
+# the same Go toolchain that built the module, so replace the checked-in copy.
+RUN mkdir -p resources/wasm && \
+    GOOS=js GOARCH=wasm go build -o resources/wasm/hexz.wasm ./cmd/wasm && \
+    gzip -9 -f resources/wasm/hexz.wasm && \
+    cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" resources/js/wasm_exec.js
 
 # Use the official Debian slim image for a lean production container.
 # https://hub.docker.com/_/debian
