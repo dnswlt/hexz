@@ -29,7 +29,7 @@ type LocalCPUPlayer struct {
 func NewLocalCPUPlayer(playerId api.PlayerId, maxThinkTime time.Duration, maxIterations int) *LocalCPUPlayer {
 	return &LocalCPUPlayer{
 		playerId:      playerId,
-		mcts:          NewMCTS(),
+		mcts:          NewMCTSWithConfig(DefaultMCTSConfig()),
 		thinkTime:     maxThinkTime,
 		maxThinkTime:  maxThinkTime,
 		maxIterations: maxIterations,
@@ -178,7 +178,7 @@ func (s *MoveSuggesterServer) SuggestMove(ctx context.Context, req *pb.SuggestMo
 	default:
 		return nil, fmt.Errorf("unsupported game type: %T", state)
 	}
-	mcts := NewMCTS()
+	mcts := NewMCTSWithConfig(DefaultMCTSConfig())
 
 	if req.MaxThinkTimeMs <= 0 && req.MaxIterations <= 0 && s.config.CpuThinkTime <= 0 {
 		return nil, fmt.Errorf("neither max_think_time_ms nor max_iterations specified")

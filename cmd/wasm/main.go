@@ -59,7 +59,7 @@ func main() {
 			fmt.Printf("goWasmSuggestMove: %T is not supported, only GameEngineFlagz is\n", ge)
 			return nil
 		}
-		mcts := hexz.NewMCTS()
+		mcts := hexz.NewMCTSWithConfig(hexz.DefaultMCTSConfig())
 		maxThinkTime := time.Duration(a.MaxThinkTimeMillis) * time.Millisecond
 		mv, stats := mcts.SuggestMove(spge, maxThinkTime, 0)
 		var memstats runtime.MemStats

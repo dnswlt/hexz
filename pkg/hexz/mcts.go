@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"math/rand/v2"
 	"strings"
 	"time"
 
@@ -15,7 +16,7 @@ type mcNode struct {
 	wins  int32
 	count int32
 	// bit-encoding of several values [i:j], j exclusive):
-	// [ r[0:8], c[8:16], turn[16], cellType[17:21]  ]
+	// [ r[0:8], c[8:16], turn[16], cellType[17:21] ]
 	bits     uint32
 	children []mcNode
 }
@@ -145,6 +146,7 @@ func (root *mcNode) nodesPerDepth() (size int, leafNodes []int, branchNodes []in
 }
 
 type MCTS struct {
+	Config    MCTSConfig
 	UctFactor float64
 	// If true, SuggestMove returns the most frequently vistited child node,
 	// not the one with the highest win rate.
@@ -152,6 +154,9 @@ type MCTS struct {
 	// Sample boards that led to a win/loss.
 	WinningBoard *Board
 	LosingBoard  *Board
+	rng          *rand.Rand
+	ro           rollout
+	numNodes     int // Number of nodes allocated in the current search tree.
 	// For explicit memory handling.
 	Mem  []mcNode
 	Next int
@@ -172,6 +177,9 @@ func (mcts *MCTS) playRandomGame(ge *GameEngineFlagz) (winner int) {
 }
 
 func (mcts *MCTS) getNextByUtc(node *mcNode) *mcNode {
+	if mcts.Config.FastRollout && node.count > 0 {
+		return mcts.selectChild(node)
+	}
 	var next *mcNode
 	maxUct := -1.0
 	for i := range node.children {
@@ -180,6 +188,35 @@ func (mcts *MCTS) getNextByUtc(node *mcNode) *mcNode {
 		if uct > maxUct {
 			next = l
 			maxUct = uct
+		}
+	}
+	return next
+}
+
+// selectChild returns the child with the highest UCT value. Unvisited children
+// are valued at Config.Fpu (first-play urgency) plus the full exploration bonus.
+func (mcts *MCTS) selectChild(node *mcNode) *mcNode {
+	var l float64
+	if node.count < logValuesSize {
+		l = logValues[node.count]
+	} else {
+		l = math.Log(float64(node.count))
+	}
+	c := mcts.UctFactor
+	unvisited := mcts.Config.Fpu + c*math.Sqrt(l)
+	var next *mcNode
+	maxUct := math.Inf(-1)
+	for i := range node.children {
+		ch := &node.children[i]
+		var u float64
+		if ch.count == 0 {
+			u = unvisited
+		} else {
+			u = ch.Q() + c*math.Sqrt(l/float64(ch.count))
+		}
+		if u > maxUct {
+			next = ch
+			maxUct = u
 		}
 	}
 	return next
@@ -232,6 +269,14 @@ func (mcts *MCTS) run(ge *GameEngineFlagz, node *mcNode) (winner int) {
 
 func (mcts *MCTS) runInternal(ge *GameEngineFlagz, node *mcNode, curDepth int) (winner int) {
 	b := ge.Board()
+	if node.children == nil && curDepth > 0 && mcts.Config.FastRollout &&
+		(int(node.count) < mcts.Config.ExpandThreshold ||
+			(mcts.Config.MaxTreeNodes > 0 && mcts.numNodes >= mcts.Config.MaxTreeNodes)) {
+		// Not visited often enough to be expanded: roll out from the node itself.
+		winner = mcts.playRollout(ge)
+		node.incr(winner)
+		return
+	}
 	if node.children == nil {
 		// Terminal node in our exploration graph, but not in the whole game: rollout time!
 		cs := mcts.nextMoves(ge)
@@ -239,15 +284,25 @@ func (mcts *MCTS) runInternal(ge *GameEngineFlagz, node *mcNode, curDepth int) (
 			panic("No next moves, but game is not over yet")
 		}
 		node.children = cs
+		mcts.numNodes += len(cs)
 		// Play a random child (rollout)
-		c := &cs[xrand.Intn(len(cs))]
+		var c *mcNode
+		if mcts.Config.FastRollout {
+			c = &cs[mcts.rng.IntN(len(cs))]
+		} else {
+			c = &cs[xrand.Intn(len(cs))]
+		}
 		move := GameEngineMove{
 			PlayerNum: c.turn(), Move: b.Move, Row: c.r(), Col: c.c(), CellType: c.cellType(),
 		}
 		if !ge.MakeMove(move) {
 			panic(fmt.Sprintf("Failed to make move for rollout: %s", move.String()))
 		}
-		winner = mcts.playRandomGame(ge)
+		if mcts.Config.FastRollout {
+			winner = mcts.playRollout(ge)
+		} else {
+			winner = mcts.playRandomGame(ge)
+		}
 		if winner == 1 && mcts.WinningBoard == nil {
 			mcts.WinningBoard = b.Copy()
 		} else if winner == 2 && mcts.LosingBoard == nil {
@@ -296,6 +351,8 @@ type MCTSStats struct {
 	Elapsed     time.Duration
 	Moves       []MCTSMoveStats
 	BestMoveQ   float64
+	// True if the move was determined by the exact endgame solver, not by MCTS.
+	Solved bool
 }
 
 func (s *MCTSStats) MinQ() float64 {
@@ -356,6 +413,7 @@ func (s *MCTSStats) String() string {
 
 func NewMCTS() *MCTS {
 	return &MCTS{
+		Config:    BaselineMCTSConfig(),
 		UctFactor: 1.0,
 		// Returning the node with the highest number of visits is the "standard approach",
 		// https://ai.stackexchange.com/questions/16905/mcts-how-to-choose-the-final-action-from-the-root
@@ -363,8 +421,18 @@ func NewMCTS() *MCTS {
 	}
 }
 
+func NewMCTSWithConfig(cfg MCTSConfig) *MCTS {
+	return &MCTS{
+		Config:                      cfg,
+		UctFactor:                   cfg.UctFactor,
+		ReturnMostFrequentlyVisited: true,
+		rng:                         newRNG(),
+	}
+}
+
 func NewMCTSWithMem(cap int) *MCTS {
 	return &MCTS{
+		Config:    BaselineMCTSConfig(),
 		UctFactor: 1.0,
 		Mem:       make([]mcNode, cap),
 		Next:      0,
@@ -416,11 +484,67 @@ func (mcts *MCTS) Reset() {
 	if mcts.Mem != nil {
 		mcts.Next = 0
 	}
+	mcts.numNodes = 0
 	mcts.WinningBoard = nil
 	mcts.LosingBoard = nil
 }
 
 func (mcts *MCTS) SuggestMove(gameEngine *GameEngineFlagz, maxDuration time.Duration, maxIterations int) (GameEngineMove, *MCTSStats) {
+	started := time.Now()
+	if mcts.Config.TailSolverRootStates > 0 {
+		if m, stats, ok := mcts.solveTailAtRoot(gameEngine, maxDuration); ok {
+			return m, stats
+		}
+		if maxDuration > 0 {
+			// Don't exceed the overall time budget because of a failed solve attempt.
+			maxDuration -= time.Since(started)
+			if maxDuration <= 0 {
+				maxDuration = time.Millisecond
+			}
+		}
+	}
+	root, elapsed := mcts.search(gameEngine, maxDuration, maxIterations)
+	return mcts.bestNextMoveWithStats(root, elapsed, gameEngine.Board().Move)
+}
+
+// solveTailAtRoot tries to solve the position exactly with the separated-tail solver.
+// If successful, it returns a score-maximizing move for the player to move.
+func (mcts *MCTS) solveTailAtRoot(ge *GameEngineFlagz, maxDuration time.Duration) (GameEngineMove, *MCTSStats, bool) {
+	started := time.Now()
+	budget := time.Second
+	if maxDuration > 0 && maxDuration/4 < budget {
+		budget = maxDuration / 4
+	}
+	res := ResolveFlagzTail(ge, mcts.Config.TailSolverRootStates, budget)
+	if res.Status != TailSolved {
+		return GameEngineMove{}, nil, false
+	}
+	b := ge.B
+	k := res.OptimalCell[b.Turn-1]
+	if k < 0 {
+		return GameEngineMove{}, nil, false
+	}
+	q := 0.5
+	if w := res.Winner(); w == b.Turn {
+		q = 1
+	} else if w != 0 {
+		q = 0
+	}
+	m := GameEngineMove{PlayerNum: b.Turn, Move: b.Move, Row: int(flatRow[k]), Col: int(flatCol[k]), CellType: cellNormal}
+	stats := &MCTSStats{
+		Iterations: 1,
+		MaxDepth:   1,
+		TreeSize:   1,
+		Elapsed:    time.Since(started),
+		Moves:      []MCTSMoveStats{{Row: m.Row, Col: m.Col, CellType: cellNormal, Q: q, Iterations: 1}},
+		BestMoveQ:  q,
+		Solved:     true,
+	}
+	return m, stats, true
+}
+
+// search runs MCTS iterations from the given position and returns the root of the search tree.
+func (mcts *MCTS) search(gameEngine *GameEngineFlagz, maxDuration time.Duration, maxIterations int) (*mcNode, time.Duration) {
 	mcts.Reset()
 	root := &mcNode{}
 	root.set(0, 0, gameEngine.Board().Turn, cellNormal) // Dummy values, only the turn matters.
@@ -442,6 +566,5 @@ func (mcts *MCTS) SuggestMove(gameEngine *GameEngineFlagz, maxDuration time.Dura
 		ge.copyFrom(gameEngine)
 		mcts.run(ge, root)
 	}
-	elapsed := time.Since(started)
-	return mcts.bestNextMoveWithStats(root, elapsed, gameEngine.Board().Move)
+	return root, time.Since(started)
 }

@@ -465,3 +465,14 @@ func BenchmarkRegularLog64(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkMCTSRunFast(b *testing.B) {
+	gameEngine := NewGameEngineFlagz()
+	ge := gameEngine.Clone()
+	mcts := NewMCTSWithConfig(DefaultMCTSConfig())
+	root := &mcNode{}
+	for i := 0; i < b.N; i++ {
+		ge.copyFrom(gameEngine)
+		mcts.run(ge, root)
+	}
+}
