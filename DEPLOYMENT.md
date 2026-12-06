@@ -4,6 +4,10 @@ The complete Hexz ML application runs on a CUDA-capable host as one Docker
 Compose project. PostgreSQL, Redis and the C++ gRPC service are private Compose
 services; only the Go server is published by default.
 
+A lighter stack without a GPU or CPU server, in which single-player games use
+the Go MCTS player in the browser (WASM), is described under
+[Browser CPU player stack](#browser-cpu-player-stack-wasm).
+
 ## First start
 
 ```bash
@@ -52,9 +56,14 @@ stopped.
 Rebuild only the Go service after source changes:
 
 ```bash
-docker compose build game
+HEXZ_VCS_REVISION=$(git rev-parse HEAD) docker compose build game
 docker compose up -d game
 ```
+
+`HEXZ_VCS_REVISION` versions the URLs of static resources (`?v=<revision>`).
+Browsers cache versioned resources for a year, so a new revision is what makes
+them load new JavaScript and WASM after a deploy. If it is not set, the image
+uses a hash of the sources instead, which also changes with every code change.
 
 Rebuilding `cpuserver` is much slower and is needed only after C++ changes:
 
@@ -62,6 +71,29 @@ Rebuilding `cpuserver` is much slower and is needed only after C++ changes:
 docker compose build cpuserver
 docker compose up -d cpuserver game
 ```
+
+## Browser CPU player stack (WASM)
+
+`compose.wasm.yaml` runs the Go server with its own PostgreSQL and Redis. In
+single-player games the browser downloads the Go MCTS player as WebAssembly
+(about 1.5 MB, Brotli-compressed) and computes the CPU moves itself, so the
+stack fits on a small VM. Its project name, image, port (8081) and volumes are
+separate from `compose.yaml`, so both stacks can run on the same host.
+
+```bash
+cp .env.example .env
+# Replace HEXZ_POSTGRES_PASSWORD in .env with a long random value.
+HEXZ_VCS_REVISION=$(git rev-parse HEAD) docker compose -f compose.wasm.yaml up -d --build
+docker compose -f compose.wasm.yaml ps
+```
+
+Run the same `up -d --build` command to deploy new code. Only the game image is
+rebuilt; PostgreSQL and Redis keep running, so games in progress are retained.
+
+The application is then available at `http://localhost:8081/hexz`. The port is
+bound to localhost only; set `HEXZ_WASM_BIND_ADDRESS`, `HEXZ_WASM_PORT` or
+`HEXZ_WASM_URL_PATH_PREFIX` in `.env` to change that. The backup commands below
+work for this stack with `-f compose.wasm.yaml` after `docker compose`.
 
 ## Backups
 
