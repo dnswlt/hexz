@@ -64,6 +64,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        # Versions static resource URLs; set to $(git rev-parse HEAD) on deploy.
+        VCS_REVISION: ${HEXZ_VCS_REVISION:-}
     restart: unless-stopped
     depends_on:
       postgres:

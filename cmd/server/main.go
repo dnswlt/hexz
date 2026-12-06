@@ -29,7 +29,16 @@ func redactPGPassword(url string) string {
 	return reURL.ReplaceAllString(url, "$1<redacted>$2")
 }
 
+// buildRevision identifies the build, e.g. a git commit. It is set at link
+// time with -ldflags "-X main.buildRevision=...", which Docker builds use
+// because the build context does not contain .git.
+var buildRevision string
+
+// vcsRevision identifies the build in cache-busting URLs of static resources.
 var vcsRevision = func() string {
+	if buildRevision != "" {
+		return buildRevision
+	}
 	if info, ok := debug.ReadBuildInfo(); ok {
 		for _, setting := range info.Settings {
 			if setting.Key == "vcs.revision" {

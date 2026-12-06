@@ -2,7 +2,10 @@
 # CPU player in the browser (WASM). No GPU or CPU server is needed, so this
 # stack can run on a small VM.
 #
-#   docker compose -f compose.wasm.yaml up -d --build
+#   HEXZ_VCS_REVISION=$(git rev-parse HEAD) docker compose -f compose.wasm.yaml up -d --build
+#
+# HEXZ_VCS_REVISION versions static resource URLs, so browsers cache them until
+# the next deploy. If unset, the image build uses a hash of the sources.
 #
 # It reads HEXZ_POSTGRES_PASSWORD from .env (see .env.example). The project
 # name, image tag, port, and volumes are separate from compose.yaml, so both
@@ -45,6 +48,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        VCS_REVISION: ${HEXZ_VCS_REVISION:-}
     restart: unless-stopped
     depends_on:
       postgres:

@@ -17,8 +17,14 @@ RUN go mod download
 # Copy local code to the container image.
 COPY . ./
 
-# Build the binary.
-RUN go build -v -o server ./cmd/server
+# Build the binary. VCS_REVISION (e.g. the git commit) versions the URLs of
+# static resources, so browsers can cache them until the next deploy. .git is
+# not in the build context, so Go cannot stamp the revision itself. Without
+# VCS_REVISION, a hash of the sources serves the same purpose.
+ARG VCS_REVISION
+RUN rev="${VCS_REVISION:-src-$(find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-8)}" && \
+    echo "Build revision: $rev" && \
+    go build -v -ldflags "-X main.buildRevision=$rev" -o server ./cmd/server
 
 # Build the WASM CPU player used by -cpu-player-mode=wasm. The server delivers
 # the precompressed module: Brotli (.br, ~29% smaller than gzip) to browsers
