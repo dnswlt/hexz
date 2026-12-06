@@ -4,6 +4,10 @@ FROM golang:1.26-bookworm AS builder
 # Create and change to the app directory.
 WORKDIR /app
 
+# brotli compresses the WASM module (see below).
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends brotli && \
+    rm -rf /var/lib/apt/lists/*
+
 # Retrieve application dependencies.
 # This allows the container build to reuse cached dependencies.
 # Expecting to copy go.mod and if present go.sum.
@@ -17,10 +21,12 @@ COPY . ./
 RUN go build -v -o server ./cmd/server
 
 # Build the WASM CPU player used by -cpu-player-mode=wasm. The server delivers
-# the gzipped module with Content-Encoding: gzip. wasm_exec.js must come from
-# the same Go toolchain that built the module, so replace the checked-in copy.
+# the precompressed module: Brotli (.br, ~29% smaller than gzip) to browsers
+# that accept it, gzip (.gz) otherwise. wasm_exec.js must come from the same
+# Go toolchain that built the module, so replace the checked-in copy.
 RUN mkdir -p resources/wasm && \
     GOOS=js GOARCH=wasm go build -o resources/wasm/hexz.wasm ./cmd/wasm && \
+    brotli -q 11 -k resources/wasm/hexz.wasm && \
     gzip -9 -f resources/wasm/hexz.wasm && \
     cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" resources/js/wasm_exec.js
 
