@@ -131,53 +131,9 @@ func TestMCTSNumberOfForcedWins(t *testing.T) {
 	fmt.Printf("moves:%d forced:%d ratio:%.2f\n", moves, forced, float64(forced)/float64(moves))
 }
 
-func TestMCTSLosingBoardWithHighQ(t *testing.T) {
-	// This test writes examples of winning and losing boards to a file.
-	// The idea is to see if hexz can really still result in a loss
-	// even if the MCTS is very sure it will win.
-	//
-	// Comment out the next line to actually run this (long) test.
-	t.Skip("To be activated manually for experiments.")
-
-	if testing.Short() {
-		t.Skip("Don't run full MCTS simulation in -short mode.")
-	}
-	thinkTime := time.Duration(1000) * time.Millisecond
-
-	ge := NewGameEngineFlagz()
-
-	mcts := NewMCTS()
-	wroteBoard := false
-	for !ge.IsDone() {
-		m, stats := mcts.SuggestMove(ge, thinkTime, 0)
-		if stats.MinQ() > 0.98 && mcts.LosingBoard != nil && mcts.WinningBoard != nil {
-			// We are very sure we'll win. Let's see what the boards looks like.
-			ExportSVG("losing_board.html",
-				[]*Board{
-					ge.Board(),
-					mcts.WinningBoard,
-					mcts.LosingBoard,
-				},
-				[]string{
-					"Current board",
-					"Winning board",
-					"Losing board",
-				})
-			wroteBoard = true
-			break
-		}
-		if !ge.MakeMove(m) {
-			t.Fatal("Cannot make move")
-		}
-	}
-	if !wroteBoard {
-		t.Error("Did not write losing board")
-	}
-}
-
 func TestMCTSBitOps(t *testing.T) {
 	var m mcNode
-	m.set(3, 4 /*turn*/, 2, cellFlag)
+	m.set(3, 4 /*turn*/, 2, CellFlag)
 	if m.r() != 3 {
 		t.Errorf("Wrong row: %d", m.r())
 	}
@@ -187,10 +143,10 @@ func TestMCTSBitOps(t *testing.T) {
 	if m.turn() != 2 {
 		t.Errorf("Wrong turn: %d", m.turn())
 	}
-	if m.cellType() != cellFlag {
+	if m.cellType() != CellFlag {
 		t.Errorf("Flag not set")
 	}
-	m.set(9, 10, 1, cellNormal)
+	m.set(9, 10, 1, CellNormal)
 	if m.r() != 9 {
 		t.Errorf("Wrong row: %d", m.r())
 	}
@@ -200,7 +156,7 @@ func TestMCTSBitOps(t *testing.T) {
 	if m.turn() != 1 {
 		t.Errorf("Wrong turn: %d", m.turn())
 	}
-	if m.cellType() != cellNormal {
+	if m.cellType() != CellNormal {
 		t.Errorf("Wrong cell type: %d", m.cellType())
 	}
 }
@@ -291,7 +247,7 @@ func TestMCTSNoThinkTime(t *testing.T) {
 func TestMcNodeIncr(t *testing.T) {
 	opt := cmpopts.EquateApprox(1e6, 0)
 	var m mcNode
-	m.set(0, 0, 1, cellNormal)
+	m.set(0, 0, 1, CellNormal)
 	// P1 wins.
 	m.incr(1)
 	if m.wins != 1 {

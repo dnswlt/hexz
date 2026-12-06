@@ -7,11 +7,11 @@ import (
 	"os"
 	"time"
 
-	"github.com/dnswlt/hexz/pkg/hexz"
+	"github.com/dnswlt/hexz/pkg/hexzserver"
 )
 
 func main() {
-	cfg := &hexz.MoveSuggesterServerConfig{}
+	cfg := &hexzserver.MoveSuggesterServerConfig{}
 
 	flag.StringVar(&cfg.Addr, "addr", "localhost:50051", "Address on which to listen")
 	flag.DurationVar(&cfg.CpuThinkTime, "cpu-think-time", 5*time.Second,
@@ -25,5 +25,5 @@ func main() {
 		os.Exit(1)
 	}
 
-	log.Fatal(hexz.NewMoveSuggesterServer(cfg).Serve())
+	log.Fatal(hexzserver.NewMoveSuggesterServer(cfg).Serve())
 }

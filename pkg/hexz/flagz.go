@@ -18,7 +18,7 @@ type GameEngineFlagz struct {
 	// History of moves made so far
 }
 
-func (g *GameEngineFlagz) GameType() api.GameType { return gameTypeFlagz }
+func (g *GameEngineFlagz) GameType() api.GameType { return GameTypeFlagz }
 
 const (
 	flagzNumRockCells  = 15 // Odd number, so we have an even number of free cells.
@@ -33,7 +33,7 @@ func NewGameEngineFlagz() *GameEngineFlagz {
 }
 
 func (g *GameEngineFlagz) ValidCellTypes() []CellType {
-	return []CellType{cellNormal, cellFlag}
+	return []CellType{CellNormal, CellFlag}
 }
 
 func (g *GameEngineFlagz) PopulateInitialCells() {
@@ -45,7 +45,7 @@ func (g *GameEngineFlagz) PopulateInitialCells() {
 		if !g.B.FlatFields[k].occupied() {
 			i++
 			f := &g.B.FlatFields[k]
-			f.Type = cellRock
+			f.Type = CellRock
 			f.Lifetime = -1
 		}
 	}
@@ -56,7 +56,7 @@ func (g *GameEngineFlagz) PopulateInitialCells() {
 		if !g.B.FlatFields[k].occupied() {
 			v++
 			f := &g.B.FlatFields[k]
-			f.Type = cellGrass
+			f.Type = CellGrass
 			f.Lifetime = -1
 			f.Value = v
 		}
@@ -74,8 +74,8 @@ func (g *GameEngineFlagz) PopulateInitialCells() {
 func (g *GameEngineFlagz) InitializeResources() {
 	g.B.Resources = make([]ResourceInfo, 2)
 	var ps [cellTypeLen]int
-	ps[cellNormal] = -1
-	ps[cellFlag] = 3
+	ps[CellNormal] = -1
+	ps[CellFlag] = 3
 	for i := 0; i < len(g.B.Resources); i++ {
 		g.B.Resources[i].NumPieces = ps
 	}
@@ -93,8 +93,8 @@ func (g *GameEngineFlagz) Reset() {
 
 func (g *GameEngineFlagz) recomputeState() {
 	b := g.B
-	canMove1 := g.NormalMoves[0] > 0 || (g.FreeCells > 0 && b.Resources[0].NumPieces[cellFlag] > 0)
-	canMove2 := g.NormalMoves[1] > 0 || (g.FreeCells > 0 && b.Resources[1].NumPieces[cellFlag] > 0)
+	canMove1 := g.NormalMoves[0] > 0 || (g.FreeCells > 0 && b.Resources[0].NumPieces[CellFlag] > 0)
+	canMove2 := g.NormalMoves[1] > 0 || (g.FreeCells > 0 && b.Resources[1].NumPieces[CellFlag] > 0)
 	// If only one player has valid moves left, it's their turn.
 	if !canMove1 && canMove2 {
 		b.Turn = 2
@@ -114,7 +114,7 @@ func (g *GameEngineFlagz) recomputeState() {
 
 func (g *GameEngineFlagz) lifetime(ct CellType) int {
 	switch ct {
-	case cellNormal, cellFlag:
+	case CellNormal, CellFlag:
 		return -1
 	}
 	return 0
@@ -148,8 +148,8 @@ func (g *GameEngineFlagz) updateNeighborCells(r, c int) {
 			} else if nb.NextVal[pIdx] > f.Value+1 {
 				nb.NextVal[pIdx] = f.Value + 1
 			}
-		} else if nb.Type == cellGrass && nb.Value <= f.Value {
-			nb.Type = cellNormal
+		} else if nb.Type == CellGrass && nb.Value <= f.Value {
+			nb.Type = CellNormal
 			nb.Owner = f.Owner
 			b.Score[pIdx] += nb.Value
 			// Now recurse to process grass cell neighbors.
@@ -180,14 +180,14 @@ func (g *GameEngineFlagz) MakeMoveError(m GameEngineMove) error {
 	if b.Resources[pIdx].NumPieces[m.CellType] == 0 {
 		return fmt.Errorf("no pieces left of requested type %v", m.CellType)
 	}
-	if m.CellType == cellNormal {
+	if m.CellType == CellNormal {
 		val := f.NextVal[pIdx]
 		if val <= 0 {
 			return fmt.Errorf("next value of field (%d, %d) is less than or equal to zero", m.Row, m.Col)
 		}
 		f.Owner = turn
-		f.Type = cellNormal
-		f.Lifetime = g.lifetime(cellNormal)
+		f.Type = CellNormal
+		f.Lifetime = g.lifetime(CellNormal)
 		f.Hidden = false
 		f.Value = val
 		b.Score[pIdx] += val
@@ -197,14 +197,14 @@ func (g *GameEngineFlagz) MakeMoveError(m GameEngineMove) error {
 			g.NormalMoves[1-pIdx]--
 		}
 		g.updateNeighborCells(m.Row, m.Col)
-	} else if m.CellType == cellFlag {
+	} else if m.CellType == CellFlag {
 		// A flag can be placed on any free cell. It does not add to the score.
 		f.Owner = turn
-		f.Type = cellFlag
-		f.Lifetime = g.lifetime(cellFlag)
+		f.Type = CellFlag
+		f.Lifetime = g.lifetime(CellFlag)
 		f.Hidden = false
 		f.Value = 0
-		b.Resources[turn-1].NumPieces[cellFlag]--
+		b.Resources[turn-1].NumPieces[CellFlag]--
 		g.FreeCells--
 		// Adjust available normal moves for both players if f was available to them.
 		if f.NextVal[pIdx] > 0 {
@@ -298,7 +298,7 @@ func (g *GameEngineFlagz) RandomMove() (GameEngineMove, error) {
 	b := g.B
 	pIdx := b.Turn - 1
 	nMoves := g.NormalMoves[pIdx]
-	flagsLeft := b.Resources[pIdx].NumPieces[cellFlag] > 0
+	flagsLeft := b.Resources[pIdx].NumPieces[CellFlag] > 0
 	pickFlag := false
 	if g.FreeCells > 0 && flagsLeft && (nMoves == 0 || xrand.Float64() <= float64(1)/float64(nMoves+1)) {
 		pickFlag = true
@@ -311,7 +311,7 @@ func (g *GameEngineFlagz) RandomMove() (GameEngineMove, error) {
 			for c := range b.Fields[r] {
 				if !b.Fields[r][c].occupied() {
 					if n == nthFlag {
-						return GameEngineMove{PlayerNum: b.Turn, Move: b.Move, Row: r, Col: c, CellType: cellFlag}, nil
+						return GameEngineMove{PlayerNum: b.Turn, Move: b.Move, Row: r, Col: c, CellType: CellFlag}, nil
 					}
 					n++
 				}
@@ -326,7 +326,7 @@ func (g *GameEngineFlagz) RandomMove() (GameEngineMove, error) {
 				f := &b.Fields[r][c]
 				if !f.occupied() && f.isAvail(b.Turn) {
 					if n == nthMove {
-						return GameEngineMove{PlayerNum: b.Turn, Move: b.Move, Row: r, Col: c, CellType: cellNormal}, nil
+						return GameEngineMove{PlayerNum: b.Turn, Move: b.Move, Row: r, Col: c, CellType: CellNormal}, nil
 					}
 					n++
 				}
@@ -342,17 +342,17 @@ func (g *GameEngineFlagz) ValidMoves() []*GameEngineMove {
 		return result
 	}
 	b := g.B
-	flagsLeft := b.Resources[b.Turn-1].NumPieces[cellFlag] > 0
+	flagsLeft := b.Resources[b.Turn-1].NumPieces[CellFlag] > 0
 	for r := range b.Fields {
 		for c := range b.Fields[r] {
 			f := &b.Fields[r][c]
 			if !f.occupied() && flagsLeft {
 				result = append(result, &GameEngineMove{
-					PlayerNum: b.Turn, Move: b.Move, Row: r, Col: c, CellType: cellFlag,
+					PlayerNum: b.Turn, Move: b.Move, Row: r, Col: c, CellType: CellFlag,
 				})
 			}
 			if !f.occupied() && f.isAvail(b.Turn) {
-				result = append(result, &GameEngineMove{PlayerNum: b.Turn, Move: b.Move, Row: r, Col: c, CellType: cellNormal})
+				result = append(result, &GameEngineMove{PlayerNum: b.Turn, Move: b.Move, Row: r, Col: c, CellType: CellNormal})
 			}
 		}
 	}

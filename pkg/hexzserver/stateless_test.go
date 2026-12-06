@@ -1,4 +1,4 @@
-package hexz
+package hexzserver
 
 import (
 	"context"
@@ -13,6 +13,7 @@ import (
 
 	"github.com/dnswlt/hexz/internal/hexzmem"
 	"github.com/dnswlt/hexz/internal/hexzsql"
+	"github.com/dnswlt/hexz/pkg/hexz"
 	"github.com/dnswlt/hexz/pkg/hexzpb"
 )
 
@@ -257,8 +258,8 @@ func TestHandleNewGame(t *testing.T) {
 	}
 }
 
-func containsGameID(infos []*GameInfo, gameID string) bool {
-	return slices.ContainsFunc(infos, func(info *GameInfo) bool {
+func containsGameID(infos []*hexz.GameInfo, gameID string) bool {
+	return slices.ContainsFunc(infos, func(info *hexz.GameInfo) bool {
 		return info.Id == gameID
 	})
 }
@@ -414,8 +415,8 @@ func TestURLJoinPath(t *testing.T) {
 }
 
 // Process SSE ServerEvents and return boards with strictly monotonically increasing move numbers.
-func receiveBoards(ctx context.Context, eventCh <-chan tcServerEvent) <-chan *BoardView {
-	boardCh := make(chan *BoardView)
+func receiveBoards(ctx context.Context, eventCh <-chan tcServerEvent) <-chan *hexz.BoardView {
+	boardCh := make(chan *hexz.BoardView)
 	go func() {
 		defer close(boardCh)
 		moveNum := -1
@@ -473,14 +474,14 @@ func TestHistoryDatabase(t *testing.T) {
 	}
 	boardCh := receiveBoards(ctx, eventCh)
 	finished := false
-	maxMoves := numFieldsFirstRow * numBoardRows // upper bound for possible moves
+	maxMoves := 11 * 10 // board rows * cells per row: upper bound for possible moves
 	moves := 0
 GameLoop:
 	for ; !finished && moves < maxMoves; moves++ {
 		// Receive boards until the game is finished or it's our turn again.
 		for {
 			board := <-boardCh
-			if board.State == Finished {
+			if board.State == hexz.Finished {
 				finished = true
 				break GameLoop
 			}
@@ -624,7 +625,7 @@ func TestFlagzSinglePlayer(t *testing.T) {
 	boardCh := receiveBoards(ctx, eventCh)
 	<-boardCh // Ignore first broadcast of the initial board.
 	finished := false
-	maxMoves := numFieldsFirstRow * numBoardRows // upper bound for possible moves
+	maxMoves := 11 * 10 // board rows * cells per row: upper bound for possible moves
 	moves := 0
 	for ; !finished && moves < maxMoves; moves++ {
 		// Get valid moves.
@@ -645,7 +646,7 @@ func TestFlagzSinglePlayer(t *testing.T) {
 		// Receive boards until the game is finished or it's our turn again.
 		for {
 			board := <-boardCh
-			if board.State == Finished {
+			if board.State == hexz.Finished {
 				finished = true
 				break
 			}

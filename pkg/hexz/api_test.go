@@ -13,19 +13,19 @@ func TestValidCellTypes(t *testing.T) {
 		want  bool
 	}{
 		{-1, false},
-		{cellNormal, true},
-		{cellDead, true},
-		{cellGrass, true},
-		{cellRock, true},
-		{cellFire, true},
-		{cellFlag, true},
-		{cellPest, true},
-		{cellDeath, true},
+		{CellNormal, true},
+		{CellDead, true},
+		{CellGrass, true},
+		{CellRock, true},
+		{CellFire, true},
+		{CellFlag, true},
+		{CellPest, true},
+		{CellDeath, true},
 		{cellTypeLen, false},
 	}
 	for i, test := range tests {
 		t.Run(fmt.Sprintf("#%d", i), func(t *testing.T) {
-			if got := test.value.valid(); got != test.want {
+			if got := test.value.Valid(); got != test.want {
 				t.Errorf("unexpected result %t for value %v", got, test.value)
 			}
 		})
@@ -40,14 +40,14 @@ func TestCellTypesValuesAreConstant(t *testing.T) {
 		value CellType
 		want  int
 	}{
-		{cellNormal, 0},
-		{cellDead, 1},
-		{cellGrass, 2},
-		{cellRock, 3},
-		{cellFire, 4},
-		{cellFlag, 5},
-		{cellPest, 6},
-		{cellDeath, 7},
+		{CellNormal, 0},
+		{CellDead, 1},
+		{CellGrass, 2},
+		{CellRock, 3},
+		{CellFire, 4},
+		{CellFlag, 5},
+		{CellPest, 6},
+		{CellDeath, 7},
 	}
 	for i, test := range tests {
 		t.Run(fmt.Sprintf("#%d", i), func(t *testing.T) {

@@ -1,4 +1,4 @@
-package hexz
+package hexzserver
 
 import (
 	"bufio"
@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/dnswlt/hexz/pkg/hexz"
 )
 
 type HexzTestClient struct {
@@ -50,7 +52,7 @@ func (c *HexzTestClient) login(name string) error {
 // newFlagzGame (somewhat unsurprisingly) starts a new Flagz game.
 func (c *HexzTestClient) newFlagzGame(singlePlayer bool) (gameID string, err error) {
 	newGameForm := url.Values{}
-	newGameForm.Add("type", string(gameTypeFlagz))
+	newGameForm.Add("type", string(hexz.GameTypeFlagz))
 	newGameForm.Add("singlePlayer", strconv.FormatBool(singlePlayer))
 	newGameResp, err := c.client.PostForm(c.serverURL+"/hexz/new", newGameForm)
 	if err != nil {
@@ -71,7 +73,7 @@ func (c *HexzTestClient) newFlagzGame(singlePlayer bool) (gameID string, err err
 	return
 }
 
-func (c *HexzTestClient) makeMove(gameId string, m *MoveRequest) error {
+func (c *HexzTestClient) makeMove(gameId string, m *hexz.MoveRequest) error {
 	data, err := json.Marshal(m)
 	if err != nil {
 		return fmt.Errorf("cannot marshal MoveRequest: %v", err)
@@ -86,7 +88,7 @@ func (c *HexzTestClient) makeMove(gameId string, m *MoveRequest) error {
 	return nil
 }
 
-func (c *HexzTestClient) validMoves(gameId string) ([]*MoveRequest, error) {
+func (c *HexzTestClient) validMoves(gameId string) ([]*hexz.MoveRequest, error) {
 	validMovesResp, err := c.client.Get(c.serverURL + "/hexz/moves/" + gameId)
 	if err != nil {
 		return nil, fmt.Errorf("cannot get valid moves: %v", err)
@@ -96,7 +98,7 @@ func (c *HexzTestClient) validMoves(gameId string) ([]*MoveRequest, error) {
 	}
 	defer validMovesResp.Body.Close()
 	dec := json.NewDecoder(validMovesResp.Body)
-	var validMoves []*MoveRequest
+	var validMoves []*hexz.MoveRequest
 	if err := dec.Decode(&validMoves); err != nil {
 		return nil, fmt.Errorf("cannot unmarshal MoveRequest: %v", err)
 	}
@@ -104,7 +106,7 @@ func (c *HexzTestClient) validMoves(gameId string) ([]*MoveRequest, error) {
 }
 
 func (c *HexzTestClient) undoRedo(action string, gameId string, move int) error {
-	data, err := json.Marshal(UndoRedoRequest{
+	data, err := json.Marshal(hexz.UndoRedoRequest{
 		GameId:      gameId,
 		Action:      action,
 		CurrentMove: move,
@@ -134,7 +136,7 @@ func (c *HexzTestClient) redo(gameId string, move int) error {
 	return c.undoRedo("redo", gameId, move)
 }
 
-func (c *HexzTestClient) history(gameId string) (*GameHistoryResponse, error) {
+func (c *HexzTestClient) history(gameId string) (*hexz.GameHistoryResponse, error) {
 	historyResp, err := c.client.Get(fmt.Sprintf("%s/hexz/history/%s", c.serverURL, gameId))
 	if err != nil {
 		return nil, fmt.Errorf("cannot get history: %s", err)
@@ -143,20 +145,20 @@ func (c *HexzTestClient) history(gameId string) (*GameHistoryResponse, error) {
 		return nil, fmt.Errorf("cannot get history: %s", historyResp.Status)
 	}
 	defer historyResp.Body.Close()
-	var hist *GameHistoryResponse
+	var hist *hexz.GameHistoryResponse
 	if err := json.NewDecoder(historyResp.Body).Decode(&hist); err != nil {
 		return nil, fmt.Errorf("cannot unmarshal %T: %s", hist, err)
 	}
 	return hist, nil
 }
 
-func (c *HexzTestClient) fetchGameInfos(urlSuffix string) ([]*GameInfo, error) {
+func (c *HexzTestClient) fetchGameInfos(urlSuffix string) ([]*hexz.GameInfo, error) {
 	resp, err := c.client.Get(fmt.Sprintf("%s/hexz/%s", c.serverURL, urlSuffix))
 	if err != nil {
 		return nil, fmt.Errorf("cannot get %s: %v", urlSuffix, err)
 	}
 	defer resp.Body.Close()
-	hist := []*GameInfo{}
+	hist := []*hexz.GameInfo{}
 	if err := json.NewDecoder(resp.Body).Decode(&hist); err != nil {
 		return nil, fmt.Errorf("cannot unmarshal %T: %s", hist, err)
 	}
@@ -164,11 +166,11 @@ func (c *HexzTestClient) fetchGameInfos(urlSuffix string) ([]*GameInfo, error) {
 
 }
 
-func (c *HexzTestClient) activeGames() ([]*GameInfo, error) {
+func (c *HexzTestClient) activeGames() ([]*hexz.GameInfo, error) {
 	return c.fetchGameInfos("activegames")
 }
 
-func (c *HexzTestClient) openGames() ([]*GameInfo, error) {
+func (c *HexzTestClient) openGames() ([]*hexz.GameInfo, error) {
 	return c.fetchGameInfos("opengames")
 
 }
@@ -176,7 +178,7 @@ func (c *HexzTestClient) openGames() ([]*GameInfo, error) {
 // Test client server event. Used to signal SSE errors back to clients.
 type tcServerEvent struct {
 	// Only one of the fields is populated
-	s   *ServerEvent
+	s   *hexz.ServerEvent
 	err error
 }
 

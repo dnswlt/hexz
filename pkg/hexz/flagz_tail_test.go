@@ -85,7 +85,7 @@ func TestFlagzTailSolverConsistentWithEngine(t *testing.T) {
 			if k < 0 {
 				t.Fatalf("game %d: no optimal move for player %d to move", i, p+1)
 			}
-			if err := g.MakeMoveError(GameEngineMove{PlayerNum: g.B.Turn, Move: g.B.Move, Row: int(flatRow[k]), Col: int(flatCol[k]), CellType: cellNormal}); err != nil {
+			if err := g.MakeMoveError(GameEngineMove{PlayerNum: g.B.Turn, Move: g.B.Move, Row: int(flatRow[k]), Col: int(flatCol[k]), CellType: CellNormal}); err != nil {
 				t.Fatalf("game %d: optimal move invalid: %v", i, err)
 			}
 		}

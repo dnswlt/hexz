@@ -69,11 +69,11 @@ func (mcts *MCTS) pickRolloutMove(ge *GameEngineFlagz, ro *rollout) (int, CellTy
 	rng := mcts.rng
 	pIdx := b.Turn - 1
 	nMoves := ge.NormalMoves[pIdx]
-	flagsLeft := b.Resources[pIdx].NumPieces[cellFlag] > 0
+	flagsLeft := b.Resources[pIdx].NumPieces[CellFlag] > 0
 	fs := b.FlatFields
 	cfg := &mcts.Config
 	if ro.nFree > 0 && flagsLeft && (nMoves == 0 || rng.Float64()*float64(nMoves+1) < cfg.RolloutFlagProb) {
-		return mcts.pickRolloutFlag(ge, ro), cellFlag
+		return mcts.pickRolloutFlag(ge, ro), CellFlag
 	}
 	if cfg.RolloutContestedFirst {
 		// Play a uniformly random contested cell (one the opponent could also play) if one exists.
@@ -86,7 +86,7 @@ func (mcts *MCTS) pickRolloutMove(ge *GameEngineFlagz, ro *rollout) (int, CellTy
 			}
 		}
 		if nc > 0 {
-			return int(ro.cand[rng.IntN(nc)]), cellNormal
+			return int(ro.cand[rng.IntN(nc)]), CellNormal
 		}
 	}
 	if cfg.RolloutValueWeight == 0 && (cfg.RolloutContestedWeight == 0 || cfg.RolloutContestedFirst) {
@@ -96,7 +96,7 @@ func (mcts *MCTS) pickRolloutMove(ge *GameEngineFlagz, ro *rollout) (int, CellTy
 			for {
 				k := int(ro.free[rng.IntN(ro.nFree)])
 				if fs[k].NextVal[pIdx] > 0 {
-					return k, cellNormal
+					return k, CellNormal
 				}
 			}
 		}
@@ -105,7 +105,7 @@ func (mcts *MCTS) pickRolloutMove(ge *GameEngineFlagz, ro *rollout) (int, CellTy
 			k := int(ro.free[i])
 			if fs[k].NextVal[pIdx] > 0 {
 				if n == 0 {
-					return k, cellNormal
+					return k, CellNormal
 				}
 				n--
 			}
@@ -135,10 +135,10 @@ func (mcts *MCTS) pickRolloutMove(ge *GameEngineFlagz, ro *rollout) (int, CellTy
 	x := rng.Float64() * total
 	for i := 0; i < nc; i++ {
 		if x < ro.weights[i] {
-			return int(ro.cand[i]), cellNormal
+			return int(ro.cand[i]), CellNormal
 		}
 	}
-	return int(ro.cand[nc-1]), cellNormal
+	return int(ro.cand[nc-1]), CellNormal
 }
 
 // pickRolloutFlag selects a free cell on which to place a flag during a rollout.

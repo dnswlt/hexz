@@ -14,6 +14,7 @@ import (
 	"github.com/dnswlt/hexz/internal/api"
 	"github.com/dnswlt/hexz/pkg/hexz"
 	pb "github.com/dnswlt/hexz/pkg/hexzpb"
+	"github.com/dnswlt/hexz/pkg/hexzserver"
 )
 
 type PlayerOptions struct {
@@ -49,9 +50,9 @@ func init() {
 	flag.IntVar(&p2Options.MaxIterations, "p2-max-iter", 800, "Maximum MCTS iterations per move for P2 (overrides p2-think-time if >0).")
 }
 
-func playGame(gameNum int, wins [2]int, p1, p2 hexz.CPUPlayer) (winner int, err error) {
+func playGame(gameNum int, wins [2]int, p1, p2 hexzserver.CPUPlayer) (winner int, err error) {
 	ge := hexz.NewGameEngineFlagz()
-	cpuPlayers := []hexz.CPUPlayer{p1, p2}
+	cpuPlayers := []hexzserver.CPUPlayer{p1, p2}
 	scoreKind, found := pb.SuggestMoveStats_ScoreKind_value[*svgMoveScoreKind]
 	if !found {
 		return 0, fmt.Errorf("invalid score kind: %s", *svgMoveScoreKind)
@@ -89,7 +90,7 @@ func playGame(gameNum int, wins [2]int, p1, p2 hexz.CPUPlayer) (winner int, err 
 		moves = append(moves, mv)
 		if *svgOutputFile != "" {
 			// Update SVG after every move, so we can follow along as the game proceeds.
-			hexz.ExportSVGWithStats(*svgOutputFile, boards, moves, stats, pb.SuggestMoveStats_ScoreKind(scoreKind), nil)
+			hexzserver.ExportSVGWithStats(*svgOutputFile, boards, moves, stats, pb.SuggestMoveStats_ScoreKind(scoreKind), nil)
 		}
 		if err := ge.MakeMoveError(*mv); err != nil {
 			return 0, fmt.Errorf("make move for P%d: %s %w", turn, mv.String(), err)
@@ -102,19 +103,19 @@ func playGame(gameNum int, wins [2]int, p1, p2 hexz.CPUPlayer) (winner int, err 
 	return ge.Winner(), nil
 }
 
-func createPlayer(playerId api.PlayerId, opts *PlayerOptions) (hexz.CPUPlayer, error) {
+func createPlayer(playerId api.PlayerId, opts *PlayerOptions) (hexzserver.CPUPlayer, error) {
 	if opts.URL == "" {
-		return hexz.NewLocalCPUPlayer(playerId, opts.ThinkTime(), opts.MaxIterations), nil
+		return hexzserver.NewLocalCPUPlayer(playerId, opts.ThinkTime(), opts.MaxIterations), nil
 	} else {
-		remoteCPUClient, err := hexz.NewCPUPlayerServiceClient(opts.URL)
+		remoteCPUClient, err := hexzserver.NewCPUPlayerServiceClient(opts.URL)
 		if err != nil {
 			return nil, fmt.Errorf("failed to create remote player: %v", err)
 		}
-		return hexz.NewRemoteCPUPlayer(remoteCPUClient, playerId, opts.ThinkTime(), opts.MaxIterations), nil
+		return hexzserver.NewRemoteCPUPlayer(remoteCPUClient, playerId, opts.ThinkTime(), opts.MaxIterations), nil
 	}
 }
 
-func playSequential(p1, p2 hexz.CPUPlayer, numGames int) {
+func playSequential(p1, p2 hexzserver.CPUPlayer, numGames int) {
 	var wins [2]int
 	for i := 0; i < numGames; i++ {
 		winner, err := playGame(i, wins, p1, p2)
@@ -150,7 +151,7 @@ func main() {
 	}
 	if p1Options.URL != "" && p2Options.URL != "" && *numGames > 1 {
 		// This is ML model evaluation mode. Play concurrently to benefit from concurrent requests to the GPU.
-		nb, err := NewConcurrentNBench(p1.(*hexz.RemoteCPUPlayer), p2.(*hexz.RemoteCPUPlayer), *numGames, *resultLogFile)
+		nb, err := NewConcurrentNBench(p1.(*hexzserver.RemoteCPUPlayer), p2.(*hexzserver.RemoteCPUPlayer), *numGames, *resultLogFile)
 		if err != nil {
 			log.Fatal(err)
 		}

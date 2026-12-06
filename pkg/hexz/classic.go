@@ -21,7 +21,7 @@ func NewGameEngineClassic() *GameEngineClassic {
 	return g
 }
 
-func (g *GameEngineClassic) GameType() api.GameType { return gameTypeClassic }
+func (g *GameEngineClassic) GameType() api.GameType { return GameTypeClassic }
 func (g *GameEngineClassic) Board() *Board          { return g.board }
 func (g *GameEngineClassic) Init() {
 	b := NewBoard()
@@ -59,11 +59,11 @@ func (g *GameEngineClassic) ValidCellTypes() []CellType {
 
 func (g *GameEngineClassic) InitialResources() ResourceInfo {
 	var ps [cellTypeLen]int
-	ps[cellNormal] = -1 // unlimited
-	ps[cellFire] = 1
-	ps[cellFlag] = 1
-	ps[cellPest] = 1
-	ps[cellDeath] = 1
+	ps[CellNormal] = -1 // unlimited
+	ps[CellFire] = 1
+	ps[CellFlag] = 1
+	ps[CellPest] = 1
+	ps[CellDeath] = 1
 	return ResourceInfo{
 		NumPieces: ps}
 }
@@ -121,9 +121,9 @@ func (g *GameEngineClassic) floodFill(x idx, cb func(idx) bool) {
 
 func (g *GameEngineClassic) lifetime(c CellType) int {
 	switch c {
-	case cellFire, cellDead, cellDeath:
+	case CellFire, CellDead, CellDeath:
 		return 1
-	case cellPest:
+	case CellPest:
 		return 3
 	}
 	return -1 // Live forever
@@ -152,7 +152,7 @@ func (g *GameEngineClassic) occupyFields(playerNum, r, c int, ct CellType) int {
 		deadCells int    // Number of dead cells along the boundary
 	}
 	// If the current move sets a flag, this flag counts in all directions.
-	if ct == cellFlag {
+	if ct == CellFlag {
 		for i := 0; i < len(areas); i++ {
 			areas[i].flags[playerNum-1]++
 		}
@@ -173,9 +173,9 @@ func (g *GameEngineClassic) occupyFields(playerNum, r, c int, ct CellType) int {
 			f := &b.Fields[x.r][x.c]
 			if f.occupied() {
 				// Occupied fields act as boundaries.
-				if f.Type == cellFlag {
+				if f.Type == CellFlag {
 					areas[k].flags[f.Owner-1]++
-				} else if f.Type == cellDead {
+				} else if f.Type == CellDead {
 					areas[k].deadCells++
 				}
 				// Mark as seen to avoid revisiting boundaries.
@@ -214,7 +214,7 @@ func (g *GameEngineClassic) occupyFields(playerNum, r, c int, ct CellType) int {
 				if ms[r][c] == minK && !f.occupied() {
 					numOccupiedFields++
 					f.Owner = occupator
-					f.Lifetime = g.lifetime(cellNormal)
+					f.Lifetime = g.lifetime(CellNormal)
 				}
 			}
 		}
@@ -229,9 +229,9 @@ func (g *GameEngineClassic) applyFireEffect(r, c int) {
 	for i := 0; i < n; i++ {
 		f := &b.Fields[ns[i].r][ns[i].c]
 		f.Owner = 0
-		f.Type = cellDead
+		f.Type = CellDead
 		f.Hidden = false
-		f.Lifetime = g.lifetime(cellDead)
+		f.Lifetime = g.lifetime(CellDead)
 	}
 }
 
@@ -241,15 +241,15 @@ func (g *GameEngineClassic) applyPestEffect() {
 	for r := 0; r < len(b.Fields); r++ {
 		for c := 0; c < len(b.Fields[r]); c++ {
 			// A pest cell does not propagate in its first round.
-			if b.Fields[r][c].Type == cellPest && b.Fields[r][c].Lifetime < g.lifetime(cellPest) {
+			if b.Fields[r][c].Type == CellPest && b.Fields[r][c].Lifetime < g.lifetime(CellPest) {
 				n := b.neighbors(idx{r, c}, ns[:])
 				for i := 0; i < n; i++ {
 					f := &b.Fields[ns[i].r][ns[i].c]
-					if f.Owner > 0 && f.Owner != b.Fields[r][c].Owner && f.Type == cellNormal {
+					if f.Owner > 0 && f.Owner != b.Fields[r][c].Owner && f.Type == CellNormal {
 						// Pest only affects the opponent's normal cells.
 						f.Owner = b.Fields[r][c].Owner
-						f.Type = cellPest
-						f.Lifetime = g.lifetime(cellPest)
+						f.Type = CellPest
+						f.Lifetime = g.lifetime(CellPest)
 					}
 				}
 			}
@@ -258,7 +258,7 @@ func (g *GameEngineClassic) applyPestEffect() {
 }
 
 func (g *GameEngineClassic) isPlayerPiece(c CellType) bool {
-	return c == cellNormal || c >= cellFire && c <= cellDeath
+	return c == CellNormal || c >= CellFire && c <= CellDeath
 }
 
 func (g *GameEngineClassic) revealHiddenMoves() {
@@ -287,28 +287,28 @@ func (g *GameEngineClassic) MakeMove(m GameEngineMove) bool {
 		// Invalid move request.
 		return false
 	}
-	if m.CellType != cellNormal && board.Resources[turn-1].NumPieces[m.CellType] == 0 {
+	if m.CellType != CellNormal && board.Resources[turn-1].NumPieces[m.CellType] == 0 {
 		// No pieces left of requested type
 		return false
 	}
 	numOccupiedFields := 0
-	revealBoard := m.CellType != cellNormal && m.CellType != cellFlag
+	revealBoard := m.CellType != CellNormal && m.CellType != CellFlag
 	if board.Fields[m.Row][m.Col].occupied() {
 		if board.Fields[m.Row][m.Col].Hidden && board.Fields[m.Row][m.Col].Owner == (3-turn) {
 			// Conflicting hidden moves. Leads to dead cell.
 			board.Move++
 			f := &board.Fields[m.Row][m.Col]
 			f.Owner = 0
-			f.Type = cellDead
-			f.Lifetime = g.lifetime(cellDead)
+			f.Type = CellDead
+			f.Lifetime = g.lifetime(CellDead)
 			revealBoard = true
-		} else if m.CellType == cellDeath {
+		} else if m.CellType == CellDeath {
 			// Death cell can be placed anywhere and will "kill" whatever was there before.
 			f := &board.Fields[m.Row][m.Col]
 			f.Owner = turn
-			f.Type = cellDeath
+			f.Type = CellDeath
 			f.Hidden = false
-			f.Lifetime = g.lifetime(cellDeath)
+			f.Lifetime = g.lifetime(CellDeath)
 		} else {
 			// Cannot make move on already occupied field.
 			return false
@@ -317,17 +317,17 @@ func (g *GameEngineClassic) MakeMove(m GameEngineMove) bool {
 		// Free cell: occupy it.
 		board.Move++
 		f := &board.Fields[m.Row][m.Col]
-		if m.CellType == cellFire {
+		if m.CellType == CellFire {
 			// Fire cells take effect immediately.
 			f.Owner = turn
 			f.Type = m.CellType
-			f.Lifetime = g.lifetime(cellFire)
+			f.Lifetime = g.lifetime(CellFire)
 			g.applyFireEffect(m.Row, m.Col)
 		} else {
 			numOccupiedFields = g.occupyFields(turn, m.Row, m.Col, m.CellType)
 		}
 	}
-	if m.CellType != cellNormal {
+	if m.CellType != CellNormal {
 		board.Resources[turn-1].NumPieces[m.CellType]--
 	}
 	// Update turn.
@@ -346,8 +346,8 @@ func (g *GameEngineClassic) MakeMove(m GameEngineMove) bool {
 				if f.occupied() && f.Lifetime == 0 {
 					f.Owner = 0
 					f.Hidden = false
-					f.Type = cellNormal
-					f.Lifetime = g.lifetime(cellNormal)
+					f.Type = CellNormal
+					f.Lifetime = g.lifetime(CellNormal)
 				}
 				if f.Lifetime > 0 {
 					f.Lifetime--

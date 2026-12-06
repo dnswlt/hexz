@@ -1,4 +1,4 @@
-package hexz
+package hexzserver
 
 import (
 	"context"
@@ -8,19 +8,20 @@ import (
 
 	"github.com/dnswlt/hexz/internal/api"
 	"github.com/dnswlt/hexz/internal/hlog"
+	"github.com/dnswlt/hexz/pkg/hexz"
 	pb "github.com/dnswlt/hexz/pkg/hexzpb"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
 
 type CPUPlayer interface {
-	SuggestMove(ctx context.Context, ge *GameEngineFlagz) (*GameEngineMove, *pb.SuggestMoveStats, error)
+	SuggestMove(ctx context.Context, ge *hexz.GameEngineFlagz) (*hexz.GameEngineMove, *pb.SuggestMoveStats, error)
 }
 
 type LocalCPUPlayer struct {
 	playerId api.PlayerId
 	// Channel over which moves are sent
-	mcts          *MCTS
+	mcts          *hexz.MCTS
 	thinkTime     time.Duration // Current think time (auto-adjusted based on confidence)
 	maxThinkTime  time.Duration // Maximum think time. Upper bound, independent of the context's deadline.
 	maxIterations int           // Maximum number of MCTS iterations per move. <= 0 means unbounded.
@@ -29,14 +30,14 @@ type LocalCPUPlayer struct {
 func NewLocalCPUPlayer(playerId api.PlayerId, maxThinkTime time.Duration, maxIterations int) *LocalCPUPlayer {
 	return &LocalCPUPlayer{
 		playerId:      playerId,
-		mcts:          NewMCTSWithConfig(DefaultMCTSConfig()),
+		mcts:          hexz.NewMCTSWithConfig(hexz.DefaultMCTSConfig()),
 		thinkTime:     maxThinkTime,
 		maxThinkTime:  maxThinkTime,
 		maxIterations: maxIterations,
 	}
 }
 
-func MCTSStatsToProto(stats *MCTSStats) *pb.SuggestMoveStats {
+func MCTSStatsToProto(stats *hexz.MCTSStats) *pb.SuggestMoveStats {
 	moveEvals := make([]*pb.SuggestMoveStats_ScoredMove, len(stats.Moves))
 	for i, m := range stats.Moves {
 		moveEvals[i] = &pb.SuggestMoveStats_ScoredMove{
@@ -56,7 +57,7 @@ func MCTSStatsToProto(stats *MCTSStats) *pb.SuggestMoveStats {
 
 // SuggestMove calculates a suggested move (using MCTS).
 // The GameEngineFlagz ge will not be modified.
-func (cpu *LocalCPUPlayer) SuggestMove(ctx context.Context, ge *GameEngineFlagz) (*GameEngineMove, *pb.SuggestMoveStats, error) {
+func (cpu *LocalCPUPlayer) SuggestMove(ctx context.Context, ge *hexz.GameEngineFlagz) (*hexz.GameEngineMove, *pb.SuggestMoveStats, error) {
 	t := cpu.thinkTime
 	if t > cpu.maxThinkTime {
 		t = cpu.maxThinkTime
@@ -70,7 +71,7 @@ func (cpu *LocalCPUPlayer) SuggestMove(ctx context.Context, ge *GameEngineFlagz)
 	} else {
 		cpu.thinkTime = cpu.maxThinkTime // use full time allowed.
 	}
-	return &GameEngineMove{
+	return &hexz.GameEngineMove{
 		PlayerNum: ge.B.Turn,
 		Move:      mv.Move,
 		Row:       mv.Row,
@@ -122,7 +123,7 @@ func (cpu *RemoteCPUPlayer) ModelKey(ctx context.Context) (*pb.ModelKey, error) 
 	return resp.ModelKey, nil
 }
 
-func (cpu *RemoteCPUPlayer) SuggestMove(ctx context.Context, ge *GameEngineFlagz) (*GameEngineMove, *pb.SuggestMoveStats, error) {
+func (cpu *RemoteCPUPlayer) SuggestMove(ctx context.Context, ge *hexz.GameEngineFlagz) (*hexz.GameEngineMove, *pb.SuggestMoveStats, error) {
 	req := &pb.SuggestMoveRequest{
 		MaxThinkTimeMs:  cpu.maxThinkTime.Milliseconds(),
 		MaxIterations:   int64(cpu.maxIterations),
@@ -141,7 +142,7 @@ func (cpu *RemoteCPUPlayer) SuggestMove(ctx context.Context, ge *GameEngineFlagz
 	if resp.Move == nil {
 		return nil, nil, fmt.Errorf("SuggestMoveResponse contains no move")
 	}
-	geMove := &GameEngineMove{}
+	geMove := &hexz.GameEngineMove{}
 	geMove.FromProto(resp.Move)
 	return geMove, resp.MoveStats, nil
 }
@@ -168,17 +169,17 @@ func (s *MoveSuggesterServer) SuggestMove(ctx context.Context, req *pb.SuggestMo
 	if req.GameEngineState == nil {
 		return nil, fmt.Errorf("missing game engine")
 	}
-	var ge *GameEngineFlagz
+	var ge *hexz.GameEngineFlagz
 	switch state := req.GameEngineState.State.(type) {
 	case *pb.GameEngineState_Flagz:
-		ge = NewGameEngineFlagz()
+		ge = hexz.NewGameEngineFlagz()
 		if err := ge.FromProto(req.GameEngineState); err != nil {
 			return nil, fmt.Errorf("invalid game engine state")
 		}
 	default:
 		return nil, fmt.Errorf("unsupported game type: %T", state)
 	}
-	mcts := NewMCTSWithConfig(DefaultMCTSConfig())
+	mcts := hexz.NewMCTSWithConfig(hexz.DefaultMCTSConfig())
 
 	if req.MaxThinkTimeMs <= 0 && req.MaxIterations <= 0 && s.config.CpuThinkTime <= 0 {
 		return nil, fmt.Errorf("neither max_think_time_ms nor max_iterations specified")

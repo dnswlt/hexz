@@ -19,11 +19,11 @@ func mov(ge *GameEngineClassic, row, col int, ct CellType) GameEngineMove {
 func TestClassicValidCellTypes(t *testing.T) {
 	ge := &GameEngineClassic{}
 	if diff := cmp.Diff(ge.ValidCellTypes(), []CellType{
-		cellNormal,
-		cellFire,
-		cellFlag,
-		cellPest,
-		cellDeath}); diff != "" {
+		CellNormal,
+		CellFire,
+		CellFlag,
+		CellPest,
+		CellDeath}); diff != "" {
 		t.Errorf("Diff: -want +got: %s", diff)
 	}
 }
@@ -35,7 +35,7 @@ func TestClassicFullGame(t *testing.T) {
 	// Play all cells from (0, 0) row by row.
 	for r := 0; r < len(ge.board.Fields); r++ {
 		for c := 0; c < len(ge.board.Fields[r]); c++ {
-			if !ge.MakeMove(mov(ge, r, c, cellNormal)) {
+			if !ge.MakeMove(mov(ge, r, c, CellNormal)) {
 				t.Fatalf("Cannot make move at (%d,%d)", r, c)
 			}
 		}
@@ -67,7 +67,7 @@ func TestClassicFloodFill(t *testing.T) {
 	wantOwner := 0
 	for c := 0; c < len(ge.board.Fields[row]); c++ {
 		wantOwner = ge.board.Turn
-		ge.MakeMove(mov(ge, row, c, cellNormal))
+		ge.MakeMove(mov(ge, row, c, CellNormal))
 	}
 	if wantOwner == 0 {
 		t.Fatalf("Turn was zero?!")
@@ -95,7 +95,7 @@ func TestClassicUncoverAfterTwoMoves(t *testing.T) {
 
 	r := 0
 	for c := 0; c < 3; c++ {
-		if !ge.MakeMove(mov(ge, r, c, cellNormal)) {
+		if !ge.MakeMove(mov(ge, r, c, CellNormal)) {
 			t.Fatalf("Cannot make move at (%d,%d)", r, c)
 		}
 		wantOwner := c%2 + 1
@@ -116,7 +116,7 @@ func TestClassicFireCell(t *testing.T) {
 	ge.Init()
 
 	r, c := 4, 4
-	if !ge.MakeMove(mov(ge, r, c, cellFire)) {
+	if !ge.MakeMove(mov(ge, r, c, CellFire)) {
 		t.Fatalf("Cannot make move at (%d,%d)", r, c)
 	}
 	var ns [6]idx
@@ -125,7 +125,7 @@ func TestClassicFireCell(t *testing.T) {
 		t.Fatalf("Cell for test should have 6 neighbors. Got: %d", n)
 	}
 	for i := 0; i < n; i++ {
-		if ge.board.Fields[ns[i].r][ns[i].c].Type != cellDead {
+		if ge.board.Fields[ns[i].r][ns[i].c].Type != CellDead {
 			t.Errorf("No fire in cell (%+v)", ns[i])
 		}
 	}
@@ -138,16 +138,16 @@ func TestClassicDeathCell(t *testing.T) {
 
 	r := 0
 	for c := 0; c < 4; c++ {
-		if !ge.MakeMove(mov(ge, r, c, cellNormal)) {
+		if !ge.MakeMove(mov(ge, r, c, CellNormal)) {
 			t.Fatalf("Cannot make move at (%d,%d)", r, c)
 		}
 	}
 	c := 1
-	if !ge.MakeMove(mov(ge, r, c, cellDeath)) {
+	if !ge.MakeMove(mov(ge, r, c, CellDeath)) {
 		t.Errorf("Cannot place death cell at (%d,%d)", r, c)
 	}
-	if ge.board.Fields[r][c].Type != cellDeath {
-		t.Errorf("Wrong cell type. Want %v, got %v", cellDeath, ge.board.Fields[r][c].Type)
+	if ge.board.Fields[r][c].Type != CellDeath {
+		t.Errorf("Wrong cell type. Want %v, got %v", CellDeath, ge.board.Fields[r][c].Type)
 	}
 	if ge.board.Fields[r][c].Owner != 1 {
 		t.Errorf("Wrong owner. Want 1, got %v", ge.board.Fields[r][c].Owner)

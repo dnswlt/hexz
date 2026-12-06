@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/dnswlt/hexz/internal/api"
-	"github.com/dnswlt/hexz/pkg/hexz"
+	"github.com/dnswlt/hexz/pkg/hexzserver"
 )
 
 type EvalResult struct {
@@ -73,20 +73,20 @@ func evalP2() {
 	defer close(resultCh)
 	httpServer := startHttpServer(resultCh)
 
-	var p1, p2 hexz.CPUPlayer
+	var p1, p2 hexzserver.CPUPlayer
 	var err error
 	thinkTime := time.Duration(0)
 	p1Iterations := p1Options.MaxIterations
 	p2Iterations := p2Options.MaxIterations
 	results := []EvalResult{}
 	p2Lost := false
-	remoteCPUClient, err := hexz.NewCPUPlayerServiceClient(p2Options.URL)
+	remoteCPUClient, err := hexzserver.NewCPUPlayerServiceClient(p2Options.URL)
 	if err != nil {
 		log.Fatalf("Failed to create P2 as remote player: %v", err)
 	}
 	for rounds := 0; rounds < 7; rounds++ {
-		p1 = hexz.NewLocalCPUPlayer(api.PlayerId("P1"), thinkTime, p1Iterations)
-		p2 = hexz.NewRemoteCPUPlayer(remoteCPUClient, api.PlayerId("P2"), thinkTime, p2Iterations)
+		p1 = hexzserver.NewLocalCPUPlayer(api.PlayerId("P1"), thinkTime, p1Iterations)
+		p2 = hexzserver.NewRemoteCPUPlayer(remoteCPUClient, api.PlayerId("P2"), thinkTime, p2Iterations)
 		result := EvalResult{
 			p1Iterations: p1Iterations,
 			p2Iterations: p2Iterations,

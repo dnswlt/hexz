@@ -116,7 +116,7 @@ func tailPositionFromBoard(b *Board) (pos [2]tailPlayerPos, score [2]int) {
 		f := &b.FlatFields[k]
 		for p := 0; p < 2; p++ {
 			pp := &pos[p]
-			if f.Type == cellGrass {
+			if f.Type == CellGrass {
 				pp.grass[k] = uint8(f.Value)
 			}
 			if f.occupied() || f.NextVal[p] < 0 {
@@ -520,7 +520,7 @@ func (s *tailSolver) setBest(st *tailState, best int) {
 func ResolveFlagzTail(ge *GameEngineFlagz, maxStates int, maxDuration time.Duration) TailResolution {
 	res := TailResolution{OptimalCell: [2]int{-1, -1}}
 	b := ge.B
-	if b.Resources[0].NumPieces[cellFlag] > 0 || b.Resources[1].NumPieces[cellFlag] > 0 {
+	if b.Resources[0].NumPieces[CellFlag] > 0 || b.Resources[1].NumPieces[CellFlag] > 0 {
 		return res
 	}
 	if maxStates <= 0 || maxDuration <= 0 {

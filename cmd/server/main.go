@@ -18,8 +18,8 @@ import (
 	"github.com/dnswlt/hexz/internal/hlog"
 	"github.com/dnswlt/hexz/internal/mail"
 	"github.com/dnswlt/hexz/internal/users"
-	"github.com/dnswlt/hexz/pkg/hexz"
 	"github.com/dnswlt/hexz/pkg/hexzpb"
+	"github.com/dnswlt/hexz/pkg/hexzserver"
 )
 
 func redactPGPassword(url string) string {
@@ -43,7 +43,7 @@ var vcsRevision = func() string {
 }()
 
 func main() {
-	cfg := &hexz.ServerConfig{
+	cfg := &hexzserver.ServerConfig{
 		VCSRevision: vcsRevision,
 	}
 
@@ -141,7 +141,7 @@ func main() {
 		hlog.UseJSONLogger()
 	}
 	// Build a stateless server
-	renderer, err := hexz.NewRenderer(path.Join(cfg.DocumentRoot, "templates"))
+	renderer, err := hexzserver.NewRenderer(path.Join(cfg.DocumentRoot, "templates"))
 	if err != nil {
 		hlog.Fatalf("error creating renderer: %v", err)
 	}
@@ -177,7 +177,7 @@ func main() {
 		tokenStore = hexzmem.AlwaysAcceptTokenStore{}
 		flashStore = hexzmem.NewInMemFlashStore()
 	}
-	b := hexz.NewStatelessServerBuilder(cfg, playerStore, gameStore, renderer)
+	b := hexzserver.NewStatelessServerBuilder(cfg, playerStore, gameStore, renderer)
 	b = b.WithTokenStore(tokenStore)
 	b = b.WithFlashStore(flashStore)
 	// Postgres (optional)
@@ -194,7 +194,7 @@ func main() {
 	postmarkServerToken := os.Getenv("HEXZ_POSTMARK_SERVER_TOKEN")
 	validFromAddress := false
 	if cfg.FromAddress != "" {
-		err := hexz.ValidateEmailAddress(cfg.FromAddress)
+		err := hexzserver.ValidateEmailAddress(cfg.FromAddress)
 		if err != nil {
 			log.Fatalf("Invalid -from-address %q: %v", cfg.FromAddress, err)
 		}
@@ -217,7 +217,7 @@ func main() {
 	}
 	// Remote CPU (optional)
 	if cfg.RemoteCPUPlayerURL != "" {
-		client, err := hexz.NewCPUPlayerServiceClient(cfg.RemoteCPUPlayerURL)
+		client, err := hexzserver.NewCPUPlayerServiceClient(cfg.RemoteCPUPlayerURL)
 		if err != nil {
 			hlog.Fatalf("error connecting to remote CPU player: %v", err)
 		}

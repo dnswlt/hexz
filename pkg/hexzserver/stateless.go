@@ -1,4 +1,4 @@
-package hexz
+package hexzserver
 
 import (
 	"bufio"
@@ -24,6 +24,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/dnswlt/hexz/pkg/hexz"
 	"github.com/google/uuid"
 	"github.com/lpar/gzipped/v2"
 
@@ -246,7 +247,7 @@ func isValidGameId(gameId string) bool {
 	return true
 }
 
-func sendSSEEvent(w http.ResponseWriter, ev ServerEvent) error {
+func sendSSEEvent(w http.ResponseWriter, ev hexz.ServerEvent) error {
 	if _, err := io.WriteString(w, "data: "); err != nil {
 		return err
 	}
@@ -409,7 +410,7 @@ func (s *StatelessServer) storeNewGameFromExisting(ctx context.Context, inputGam
 	if inputGameState.GameInfo == nil {
 		return nil, fmt.Errorf("cannot start new game from existing: input game has no GameInfo")
 	}
-	if !validGameType(inputGameState.GameInfo.Type) {
+	if !hexz.ValidGameType(inputGameState.GameInfo.Type) {
 		return nil, fmt.Errorf("cannot start new game from existing: invalid game type: %s", inputGameState.GameInfo.Type)
 	}
 	// Copy input game state and only modify the copy.
@@ -418,7 +419,7 @@ func (s *StatelessServer) storeNewGameFromExisting(ctx context.Context, inputGam
 	// Reset game ID, but keep pubsub ID, so the same topic gets reused. The game ID will be set in StoreNewGame below.
 	gameState.GameInfo.Id = ""
 	gameState.GameInfo.Started = tpb.Now()
-	engineState := NewGameEngine(api.GameType(gameState.GameInfo.Type)).Proto()
+	engineState := hexz.NewGameEngine(api.GameType(gameState.GameInfo.Type)).Proto()
 
 	// Reset game engine and undo/redo states.
 	gameState.EngineState = engineState
@@ -439,7 +440,7 @@ func (s *StatelessServer) storeNewGameFromExisting(ctx context.Context, inputGam
 
 // Stores a new game in the game store and returns the new game ID.
 func (s *StatelessServer) startNewGame(r *http.Request, p *hexzmem.Player, gameType api.GameType, singlePlayer bool) (*GameRepr, error) {
-	engineState := NewGameEngine(gameType).Proto()
+	engineState := hexz.NewGameEngine(gameType).Proto()
 	players := []*pb.Player{{Id: string(p.Id), Name: p.Name}}
 	allJoined := false
 	if singlePlayer {
@@ -781,7 +782,7 @@ func (s *StatelessServer) handleNewGame(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "Missing 'type' form parameter", http.StatusBadRequest)
 		return
 	}
-	if !validGameType(typeParam) {
+	if !hexz.ValidGameType(typeParam) {
 		http.Error(w, "Invalid value for 'type'", http.StatusBadRequest)
 		return
 	}
@@ -793,7 +794,7 @@ func (s *StatelessServer) handleNewGame(w http.ResponseWriter, r *http.Request) 
 			http.Error(w, "Invalid value for 'singlePlayer'", http.StatusBadRequest)
 			return
 		}
-		if singlePlayer && !supportsSinglePlayer(gameType) {
+		if singlePlayer && !hexz.SupportsSinglePlayer(gameType) {
 			http.Error(w, "Single player mode not supported", http.StatusBadRequest)
 			return
 		}
@@ -808,7 +809,7 @@ func (s *StatelessServer) handleNewGame(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *StatelessServer) handleReset(w http.ResponseWriter, r *http.Request) {
-	q, err := readActiveGameRequest[ResetRequest](s, w, r)
+	q, err := readActiveGameRequest[hexz.ResetRequest](s, w, r)
 	if err != nil {
 		return
 	}
@@ -875,9 +876,9 @@ func (s *StatelessServer) handleHexz(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *StatelessServer) serveGameInfos(w http.ResponseWriter, gameInfos []*hexzmem.GameInfo) {
-	resp := make([]*GameInfo, len(gameInfos))
+	resp := make([]*hexz.GameInfo, len(gameInfos))
 	for i, g := range gameInfos {
-		resp[i] = &GameInfo{
+		resp[i] = &hexz.GameInfo{
 			Id:       g.Id,
 			Host:     g.Host,
 			Started:  g.Started,
@@ -1008,7 +1009,7 @@ func (s *StatelessServer) handleState(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "marshal error", http.StatusInternalServerError)
 		hlog.Errorf("Cannot marshal GameState: %s", err.Error())
 	}
-	enc.Encode(GameStateResponse{
+	enc.Encode(hexz.GameStateResponse{
 		GameId:           gameId,
 		EncodedGameState: encodedGameState,
 	})
@@ -1028,7 +1029,7 @@ func (s *StatelessServer) storeGameAndNotify(ctx context.Context, entryType stri
 	}
 	gameId := g.State().GetGameInfo().GetId()
 	if s.dbStore != nil {
-		if err := s.dbStore.InsertHistory(ctx, entryType, gameId, g.State(), boardStatus(g.Engine())); err != nil {
+		if err := s.dbStore.InsertHistory(ctx, entryType, gameId, g.State(), hexz.BoardStatusOf(g.Engine())); err != nil {
 			hlog.Errorf("Cannot add history entry for entry type %s, game %s in database: %s", entryType, gameId, err)
 			return err
 		}
@@ -1040,7 +1041,7 @@ func (s *StatelessServer) storeGameAndNotify(ctx context.Context, entryType stri
 }
 
 func (s *StatelessServer) goMakeCPUMove(g *GameRepr) {
-	if typ := g.State().GetGameInfo().Type; typ != string(gameTypeFlagz) {
+	if typ := g.State().GetGameInfo().Type; typ != string(hexz.GameTypeFlagz) {
 		hlog.Errorf("Cannot make move for game %v of type %v", g.GameID(), typ)
 		return
 	}
@@ -1068,7 +1069,7 @@ func (s *StatelessServer) goMakeCPUMove(g *GameRepr) {
 				hlog.Errorf("MakeCPUMove: Could not load game: %v", err)
 				return
 			}
-			flagz := g.Engine().(*GameEngineFlagz)
+			flagz := g.Engine().(*hexz.GameEngineFlagz)
 			if flagz.IsDone() || flagz.Board().Turn != turn {
 				return
 			}
@@ -1136,11 +1137,11 @@ func readActiveGameRequest[R any](s *StatelessServer, w http.ResponseWriter, r *
 }
 
 func (s *StatelessServer) handleMove(w http.ResponseWriter, r *http.Request) {
-	q, err := readActiveGameRequest[MoveRequest](s, w, r)
+	q, err := readActiveGameRequest[hexz.MoveRequest](s, w, r)
 	if err != nil {
 		return
 	}
-	if !q.request.Type.valid() {
+	if !q.request.Type.Valid() {
 		http.Error(w, "Invalid cell type", http.StatusBadRequest)
 		return
 	}
@@ -1155,7 +1156,7 @@ func (s *StatelessServer) handleMove(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "player cannot make a move", http.StatusPreconditionFailed)
 		return
 	}
-	if err := g.MakeMove(GameEngineMove{
+	if err := g.MakeMove(hexz.GameEngineMove{
 		PlayerNum: pNum,
 		Move:      q.request.Move,
 		Row:       q.request.Row,
@@ -1190,14 +1191,14 @@ func (s *StatelessServer) handleValidMoves(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	engine, ok := g.Engine().(*GameEngineFlagz)
+	engine, ok := g.Engine().(*hexz.GameEngineFlagz)
 	if !ok {
 		http.Error(w, "invalid game type", http.StatusPreconditionFailed)
 	}
 	validMoves := engine.ValidMoves()
-	moves := make([]*MoveRequest, len(validMoves))
+	moves := make([]*hexz.MoveRequest, len(validMoves))
 	for i, m := range validMoves {
-		moves[i] = &MoveRequest{
+		moves[i] = &hexz.MoveRequest{
 			Move: m.Move,
 			Row:  m.Row,
 			Col:  m.Col,
@@ -1214,7 +1215,7 @@ func (s *StatelessServer) handleValidMoves(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *StatelessServer) handleUndoRedo(w http.ResponseWriter, r *http.Request) {
-	q, err := readActiveGameRequest[UndoRedoRequest](s, w, r)
+	q, err := readActiveGameRequest[hexz.UndoRedoRequest](s, w, r)
 	if err != nil {
 		return
 	}
@@ -1255,7 +1256,7 @@ func (s *StatelessServer) handleUndoRedo(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *StatelessServer) handleGameSettings(w http.ResponseWriter, r *http.Request) {
-	q, err := readActiveGameRequest[GameSettingsRequest](s, w, r)
+	q, err := readActiveGameRequest[hexz.GameSettingsRequest](s, w, r)
 	if err != nil {
 		return
 	}
@@ -1308,15 +1309,15 @@ func (s *StatelessServer) handleView(w http.ResponseWriter, r *http.Request) {
 	s.serveHtmlTemplate(w, viewHtmlFilename)
 }
 
-func replayForGameHistoryResponse(gameState *pb.GameState) (*GameHistoryResponse, error) {
+func replayForGameHistoryResponse(gameState *pb.GameState) (*hexz.GameHistoryResponse, error) {
 	if gameState.GetUndoRedoState().InitialState == nil {
 		return nil, fmt.Errorf("no initial state in GameState")
 	}
-	ge, err := DecodeGameEngine(gameState.UndoRedoState.InitialState)
+	ge, err := hexz.DecodeGameEngine(gameState.UndoRedoState.InitialState)
 	if err != nil {
 		return nil, fmt.Errorf("cannot decode game engine: %v", err)
 	}
-	entries := []*GameHistoryResponseEntry{
+	entries := []*hexz.GameHistoryResponseEntry{
 		{
 			Timestamp:  gameState.GetModified().AsTime(),
 			EntryType:  "reset",
@@ -1325,15 +1326,15 @@ func replayForGameHistoryResponse(gameState *pb.GameState) (*GameHistoryResponse
 		},
 	}
 	for i, move := range gameState.UndoRedoState.Moves {
-		geMove := GameEngineMove{}
+		geMove := hexz.GameEngineMove{}
 		geMove.FromProto(move)
 		if err := ge.MakeMoveError(geMove); err != nil {
 			return nil, fmt.Errorf("error making move #%d: %v: %v", i, move, err)
 		}
-		entries = append(entries, &GameHistoryResponseEntry{
+		entries = append(entries, &hexz.GameHistoryResponseEntry{
 			Timestamp: gameState.GetModified().AsTime(),
 			EntryType: "move",
-			Move: &MoveRequest{
+			Move: &hexz.MoveRequest{
 				Move: geMove.Move,
 				Row:  geMove.Row,
 				Col:  geMove.Col,
@@ -1347,7 +1348,7 @@ func replayForGameHistoryResponse(gameState *pb.GameState) (*GameHistoryResponse
 	for i, p := range gameState.Players {
 		playerNames[i] = p.Name
 	}
-	return &GameHistoryResponse{
+	return &hexz.GameHistoryResponse{
 		GameId:      gameState.GetGameInfo().Id,
 		PlayerNames: playerNames,
 		GameType:    api.GameType(gameState.GetGameInfo().Type),
@@ -1492,7 +1493,7 @@ func (s *StatelessServer) handleLoginNames(w http.ResponseWriter, r *http.Reques
 		hlog.Errorf("No valid login suggestions generated. Data corruption?")
 		return
 	}
-	json, err := json.Marshal(LoginNamesResponse{
+	json, err := json.Marshal(hexz.LoginNamesResponse{
 		Names: names,
 	})
 	if err != nil {
@@ -1552,13 +1553,13 @@ func (s *StatelessServer) handleSSE(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	// Send initial ServerEvent to the player.
-	err = sendSSEEvent(w, ServerEvent{
+	err = sendSSEEvent(w, hexz.ServerEvent{
 		Timestamp:     time.Now(),
 		Board:         g.Engine().Board().ViewFor(g.PlayerNum(string(p.Id))),
 		Role:          g.PlayerNum(string(p.Id)),
 		PlayerNames:   g.PlayerNames(),
 		Announcements: []string{fmt.Sprintf("Welcome %s!", p.Name)},
-		GameInfo: &ServerEventGameInfo{
+		GameInfo: &hexz.ServerEventGameInfo{
 			ValidCellTypes:      g.Engine().ValidCellTypes(),
 			GameType:            g.Engine().GameType(),
 			ClientSideCPUPlayer: g.State().GetGameInfo().CpuPlayerMode == pb.CPUPlayerMode_WASM,
@@ -1586,7 +1587,7 @@ func (s *StatelessServer) handleSSE(w http.ResponseWriter, r *http.Request) {
 				hlog.Errorf("Cannot load ongoing game %s: %s", gameId, err)
 				return
 			}
-			err = sendSSEEvent(w, ServerEvent{
+			err = sendSSEEvent(w, hexz.ServerEvent{
 				Timestamp:     time.Now(),
 				Board:         g.Engine().Board().ViewFor(pNum),
 				Role:          pNum,
@@ -1615,7 +1616,7 @@ func (s *StatelessServer) handleSSE(w http.ResponseWriter, r *http.Request) {
 					announcements = append(announcements, "The game is a draw!")
 				}
 			}
-			err = sendSSEEvent(w, ServerEvent{
+			err = sendSSEEvent(w, hexz.ServerEvent{
 				Timestamp:     time.Now(),
 				Board:         g.Engine().Board().ViewFor(pNum),
 				Role:          pNum,
@@ -1634,7 +1635,7 @@ func (s *StatelessServer) handleSSE(w http.ResponseWriter, r *http.Request) {
 				hlog.Errorf("Cannot load game %s from NewGameStarted event: %v", gameId, err)
 				return
 			}
-			err = sendSSEEvent(w, ServerEvent{
+			err = sendSSEEvent(w, hexz.ServerEvent{
 				Timestamp:     time.Now(),
 				NewGameID:     gameId,
 				Board:         g.Engine().Board().ViewFor(pNum),

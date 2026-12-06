@@ -12,6 +12,7 @@ import (
 	"github.com/dnswlt/hexz/internal/elo"
 	"github.com/dnswlt/hexz/pkg/hexz"
 	"github.com/dnswlt/hexz/pkg/hexzpb"
+	"github.com/dnswlt/hexz/pkg/hexzserver"
 	npb "github.com/dnswlt/hexz/pkg/nbenchpb"
 	tpb "google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -53,8 +54,8 @@ func (r *ResultStats) String() string {
 }
 
 type ConcurrentNBench struct {
-	p1 *hexz.RemoteCPUPlayer
-	p2 *hexz.RemoteCPUPlayer
+	p1 *hexzserver.RemoteCPUPlayer
+	p2 *hexzserver.RemoteCPUPlayer
 	// These are populated when the game is started
 	p1Key       *hexzpb.ModelKey
 	p2Key       *hexzpb.ModelKey
@@ -66,7 +67,7 @@ type ConcurrentNBench struct {
 }
 
 func NewConcurrentNBench(
-	p1, p2 *hexz.RemoteCPUPlayer,
+	p1, p2 *hexzserver.RemoteCPUPlayer,
 	positions []StartingPosition,
 	concurrency int,
 	statsFile string,

@@ -15,14 +15,14 @@ func TestCellTypeEnumsAligned(t *testing.T) {
 		p pb.Field_CellType
 		e CellType
 	}{
-		{pb.Field_NORMAL, cellNormal},
-		{pb.Field_DEAD, cellDead},
-		{pb.Field_GRASS, cellGrass},
-		{pb.Field_ROCK, cellRock},
-		{pb.Field_FIRE, cellFire},
-		{pb.Field_FLAG, cellFlag},
-		{pb.Field_PEST, cellPest},
-		{pb.Field_DEATH, cellDeath},
+		{pb.Field_NORMAL, CellNormal},
+		{pb.Field_DEAD, CellDead},
+		{pb.Field_GRASS, CellGrass},
+		{pb.Field_ROCK, CellRock},
+		{pb.Field_FIRE, CellFire},
+		{pb.Field_FLAG, CellFlag},
+		{pb.Field_PEST, CellPest},
+		{pb.Field_DEATH, CellDeath},
 	}
 	if len(expectedPairs) != int(cellTypeLen) {
 		t.Errorf("Please update expectedPairs with added enums")

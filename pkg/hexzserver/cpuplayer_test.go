@@ -1,4 +1,4 @@
-package hexz
+package hexzserver
 
 // func TestRemoteCPUPlayer(t *testing.T) {
 // 	if testing.Short() {
@@ -136,7 +136,7 @@ package hexz
 // 	w := httptest.NewRecorder()
 // 	ge := NewGameEngineFlagz()
 // 	ge.B.FlatFields = []Field{
-// 		{Type: cellFlag, Owner: 1},
+// 		{Type: hexz.CellFlag, Owner: 1},
 // 	} // Make board invalid.
 // 	state, _ := ge.Encode()
 // 	req, err := proto.Marshal(&pb.SuggestMoveRequest{

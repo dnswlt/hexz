@@ -22,7 +22,7 @@ import (
 	"github.com/dnswlt/hexz/internal/api"
 	"github.com/dnswlt/hexz/internal/elo"
 	"github.com/dnswlt/hexz/internal/xrand"
-	"github.com/dnswlt/hexz/pkg/hexz"
+	"github.com/dnswlt/hexz/pkg/hexzserver"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -50,12 +50,12 @@ type CLIArgs struct {
 	PrintElo bool
 }
 
-func createRemotePlayer(playerId api.PlayerId, url string, iterations int) (*hexz.RemoteCPUPlayer, error) {
-	remoteCPUClient, err := hexz.NewCPUPlayerServiceClient(url)
+func createRemotePlayer(playerId api.PlayerId, url string, iterations int) (*hexzserver.RemoteCPUPlayer, error) {
+	remoteCPUClient, err := hexzserver.NewCPUPlayerServiceClient(url)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create remote player: %v", err)
 	}
-	return hexz.NewRemoteCPUPlayer(remoteCPUClient, playerId, 0, iterations), nil
+	return hexzserver.NewRemoteCPUPlayer(remoteCPUClient, playerId, 0, iterations), nil
 }
 
 func parseArgs() (*CLIArgs, error) {
@@ -207,7 +207,7 @@ func terminateSubprocesses(doneCh chan bool, cancel context.CancelFunc, cmds ...
 
 func playConcurrent(
 	ctx context.Context,
-	p1, p2 *hexz.RemoteCPUPlayer,
+	p1, p2 *hexzserver.RemoteCPUPlayer,
 	positions []StartingPosition,
 	concurrency int,
 	statsFile string,

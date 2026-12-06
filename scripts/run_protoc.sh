@@ -33,7 +33,12 @@ done
 if [[ $gen_go == 1 ]]; then
     echo "Generating proto and gRPC files for Go..."
     protoc --go_out=. --go_opt=module=github.com/dnswlt/hexz --go-grpc_out=. --go-grpc_opt=module=github.com/dnswlt/hexz \
-      proto/hexz.proto proto/nbench.proto 
+      proto/hexz.proto proto/nbench.proto
+    # Exclude gRPC stubs from browser (GOOS=js) builds: the WASM CPU player only
+    # needs the protobuf messages, and gRPC would add megabytes to the download.
+    for f in pkg/hexzpb/*_grpc.pb.go; do
+      sed -i '1i //go:build !js\n' "$f"
+    done
 fi
 
 if [[ $gen_cpp == 1 ]]; then

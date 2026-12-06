@@ -224,7 +224,7 @@ func (mcts *MCTS) selectChild(node *mcNode) *mcNode {
 
 func (mcts *MCTS) nextMoves(ge *GameEngineFlagz) []mcNode {
 	b := ge.B
-	hasFlag := b.Resources[b.Turn-1].NumPieces[cellFlag] > 0
+	hasFlag := b.Resources[b.Turn-1].NumPieces[CellFlag] > 0
 	nChildren := ge.NormalMoves[b.Turn-1]
 	if hasFlag {
 		nChildren += ge.FreeCells
@@ -244,11 +244,11 @@ func (mcts *MCTS) nextMoves(ge *GameEngineFlagz) []mcNode {
 				continue
 			}
 			if f.isAvail(b.Turn) {
-				cs[i].set(r, c, b.Turn, cellNormal)
+				cs[i].set(r, c, b.Turn, CellNormal)
 				i++
 			}
 			if hasFlag {
-				cs[i].set(r, c, b.Turn, cellFlag)
+				cs[i].set(r, c, b.Turn, CellFlag)
 				i++
 			}
 		}
@@ -385,9 +385,9 @@ func (s *MCTSStats) MoveScores() *MoveScores {
 	}
 	for _, m := range s.Moves {
 		switch m.CellType {
-		case cellNormal:
+		case CellNormal:
 			normalCell[m.Row][m.Col] = m.Q
-		case cellFlag:
+		case CellFlag:
 			flag[m.Row][m.Col] = m.Q
 		}
 	}
@@ -403,7 +403,7 @@ func (s *MCTSStats) String() string {
 		s.Iterations, s.MaxDepth, s.TreeSize, s.Elapsed.Seconds(), float64(s.Iterations)/s.Elapsed.Seconds())
 	for _, m := range s.Moves {
 		cellType := ""
-		if m.CellType == cellFlag {
+		if m.CellType == CellFlag {
 			cellType = " F"
 		}
 		fmt.Fprintf(&sb, "  (%d,%d%s) U:%.3f Q:%.2f N:%d\n", m.Row, m.Col, cellType, m.U, m.Q, m.Iterations)
@@ -530,13 +530,13 @@ func (mcts *MCTS) solveTailAtRoot(ge *GameEngineFlagz, maxDuration time.Duration
 	} else if w != 0 {
 		q = 0
 	}
-	m := GameEngineMove{PlayerNum: b.Turn, Move: b.Move, Row: int(flatRow[k]), Col: int(flatCol[k]), CellType: cellNormal}
+	m := GameEngineMove{PlayerNum: b.Turn, Move: b.Move, Row: int(flatRow[k]), Col: int(flatCol[k]), CellType: CellNormal}
 	stats := &MCTSStats{
 		Iterations: 1,
 		MaxDepth:   1,
 		TreeSize:   1,
 		Elapsed:    time.Since(started),
-		Moves:      []MCTSMoveStats{{Row: m.Row, Col: m.Col, CellType: cellNormal, Q: q, Iterations: 1}},
+		Moves:      []MCTSMoveStats{{Row: m.Row, Col: m.Col, CellType: CellNormal, Q: q, Iterations: 1}},
 		BestMoveQ:  q,
 		Solved:     true,
 	}
@@ -547,7 +547,7 @@ func (mcts *MCTS) solveTailAtRoot(ge *GameEngineFlagz, maxDuration time.Duration
 func (mcts *MCTS) search(gameEngine *GameEngineFlagz, maxDuration time.Duration, maxIterations int) (*mcNode, time.Duration) {
 	mcts.Reset()
 	root := &mcNode{}
-	root.set(0, 0, gameEngine.Board().Turn, cellNormal) // Dummy values, only the turn matters.
+	root.set(0, 0, gameEngine.Board().Turn, CellNormal) // Dummy values, only the turn matters.
 	started := time.Now()
 	ge := gameEngine.Clone()
 	if maxIterations <= 0 {

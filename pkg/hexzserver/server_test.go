@@ -1,4 +1,4 @@
-package hexz
+package hexzserver
 
 import (
 	"testing"
@@ -95,8 +95,8 @@ func TestSha256HexDigest(t *testing.T) {
 // 	if hist.GameId != gameId {
 // 		t.Errorf("wrong gameId in history: want %s, got %s", gameId, hist.GameId)
 // 	}
-// 	if hist.GameType != gameTypeFlagz {
-// 		t.Errorf("wrong game type in history: want %s, got %s", gameTypeFlagz, hist.GameType)
+// 	if hist.GameType != hexz.GameTypeFlagz {
+// 		t.Errorf("wrong game type in history: want %s, got %s", hexz.GameTypeFlagz, hist.GameType)
 // 	}
 // 	if diff := cmp.Diff([]string{testuser, "CPU"}, hist.PlayerNames); diff != "" {
 // 		t.Errorf("wrong player names in history: -want +got: %s", diff)

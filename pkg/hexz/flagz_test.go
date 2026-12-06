@@ -31,23 +31,23 @@ func (b *Board) DebugString() string {
 			f := &b.Fields[r][c]
 			r := "."
 			if f.Owner == 1 {
-				if f.Type == cellFlag {
+				if f.Type == CellFlag {
 					r = "F"
 				} else {
 					r = "X"
 					// r = fmt.Sprintf("%c", 'a'+f.Value)
 				}
 			} else if f.Owner == 2 {
-				if f.Type == cellFlag {
+				if f.Type == CellFlag {
 					r = "f"
 				} else {
 					r = "O"
 					// r = fmt.Sprintf("%c", 'A'+f.Value)
 				}
 			} else {
-				if f.Type == cellGrass {
+				if f.Type == CellGrass {
 					r = strconv.Itoa(f.Value)
-				} else if f.Type == cellRock {
+				} else if f.Type == CellRock {
 					r = "-"
 				} else {
 					r = "."
@@ -102,7 +102,7 @@ func TestCompareCellValueByRandomGamePlay(t *testing.T) {
 					continue
 				}
 				ge := ge0.Clone()
-				if !ge.MakeMove(GameEngineMove{PlayerNum: 1, Move: 0, Row: r, Col: c, CellType: cellFlag}) {
+				if !ge.MakeMove(GameEngineMove{PlayerNum: 1, Move: 0, Row: r, Col: c, CellType: CellFlag}) {
 					t.Fatal("cannot make initial move")
 				}
 				for !ge.IsDone() {
@@ -218,7 +218,7 @@ func TestCompareCellValueByCharacteristic(t *testing.T) {
 		winner := ge.Winner()
 		for r := range b.Fields {
 			for c := range b.Fields[r] {
-				if b.Fields[r][c].Type == cellFlag {
+				if b.Fields[r][c].Type == CellFlag {
 					fd := fds[r][c]
 					played[fd]++
 					if b.Fields[r][c].Owner == winner {

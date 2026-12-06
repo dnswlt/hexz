@@ -21,7 +21,7 @@ func NewGameEngineFreeform() *GameEngineFreeform {
 	return g
 }
 
-func (g *GameEngineFreeform) GameType() api.GameType { return gameTypeFreeform }
+func (g *GameEngineFreeform) GameType() api.GameType { return GameTypeFreeform }
 func (g *GameEngineFreeform) Board() *Board          { return g.board }
 
 func (g *GameEngineFreeform) Init() {
@@ -61,11 +61,11 @@ func (g *GameEngineFreeform) ValidCellTypes() []CellType {
 
 func (g *GameEngineFreeform) InitialResources() ResourceInfo {
 	var ps [cellTypeLen]int
-	ps[cellNormal] = -1 // unlimited
-	ps[cellFire] = -1
-	ps[cellFlag] = -1
-	ps[cellPest] = -1
-	ps[cellDeath] = -1
+	ps[CellNormal] = -1 // unlimited
+	ps[CellFire] = -1
+	ps[CellFlag] = -1
+	ps[CellPest] = -1
+	ps[CellDeath] = -1
 	return ResourceInfo{
 		NumPieces: ps}
 }
@@ -93,7 +93,7 @@ func (g *GameEngineFreeform) MakeMove(m GameEngineMove) bool {
 	f := &board.Fields[m.Row][m.Col]
 	f.Owner = board.Turn
 	f.Type = m.CellType
-	if m.CellType == cellNormal {
+	if m.CellType == CellNormal {
 		f.Value = 1
 	}
 	return true

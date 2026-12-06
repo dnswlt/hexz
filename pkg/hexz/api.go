@@ -82,22 +82,22 @@ type CellType int
 // Remember to update the known cell types in game.html if you make changes here!
 // Add new types at the end, since otherwise loading old games will break.
 const (
-	cellNormal CellType = iota // Empty cells if not owned, otherwise the player's regular cell.
+	CellNormal CellType = iota // Empty cells if not owned, otherwise the player's regular cell.
 	// Non-player cells.
-	cellDead  // A dead cell. Usually generated from a piece placement conflict.
-	cellGrass // Introduced in the Flagz game. Cells that can be collected.
-	cellRock  // Unowned and similar to a dead cell. Can be used to build static obstacles.
+	CellDead  // A dead cell. Usually generated from a piece placement conflict.
+	CellGrass // Introduced in the Flagz game. Cells that can be collected.
+	CellRock  // Unowned and similar to a dead cell. Can be used to build static obstacles.
 	// Player's special pieces. Update isPlayerPiece() if you make changes.
-	cellFire
-	cellFlag
-	cellPest
-	cellDeath
+	CellFire
+	CellFlag
+	CellPest
+	CellDeath
 	// Add new types here, right before cellTypeLen.
 	cellTypeLen // End marker for CellType. Should never be used.
 )
 
-func (c CellType) valid() bool {
-	return c >= cellNormal && c < cellTypeLen
+func (c CellType) Valid() bool {
+	return c >= CellNormal && c < cellTypeLen
 }
 
 // JSON for game history.
